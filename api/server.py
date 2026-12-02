@@ -81,7 +81,7 @@ async def kill_vm(vm_id: str):
 @app.get("/api/host")
 async def host_status():
     try:
-        return await _get(f"{HOST_API}/host")
+        return await _get(f"{HOST_API}/v1/healthz")
     except Exception as e:
         raise HTTPException(502, str(e))
 
