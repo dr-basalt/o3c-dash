@@ -1,0 +1,29 @@
+# o3c Console — déployable sur Fly.io OU microVM ouiheberg
+# Pour microVM : voir boot/deploy-console.sh
+app = "o3c-console"
+primary_region = "cdg"
+
+[build]
+
+[env]
+  PORT = "8080"
+  # HOST_API_URL = "http://172.16.X.1:7700"  # depuis la VM : IP gateway TAP
+  FORGE_URL   = "https://forge.fly.ori3com.cloud"
+  FORGE_USER  = "dr-basalt"
+
+[[services]]
+  protocol   = "tcp"
+  internal_port = 8080
+
+  [[services.ports]]
+    handlers = ["tls", "http"]
+    port = 443
+
+  [[services.ports]]
+    handlers = ["http"]
+    port = 80
+
+  [services.concurrency]
+    type       = "connections"
+    hard_limit = 25
+    soft_limit = 20

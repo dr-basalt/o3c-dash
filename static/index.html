@@ -1,0 +1,544 @@
+<!DOCTYPE html>
+<html lang="fr" class="h-full">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>o3c Console</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            'o3c': {
+              '50':  '#ebe4ff',
+              '100': '#d5dfff',
+              '200': '#B39EF3',
+              '300': '#8c85ff',
+              '400': '#673de6',
+              '500': '#5025d1',
+              '600': '#3a19a8',
+              '700': '#2f1c6a',
+              '800': '#1F1346',
+              '900': '#130d2f',
+            },
+            'dark': {
+              'base':    '#0d0b1a',
+              'surface': '#1a1530',
+              'panel':   '#231c40',
+              'border':  '#36344d',
+              'muted':   '#727586',
+            }
+          },
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+          }
+        }
+      }
+    }
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    body { background: #0d0b1a; color: #e2e0f0; }
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: #1a1530; }
+    ::-webkit-scrollbar-thumb { background: #36344d; border-radius: 3px; }
+    .nav-link { @apply flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium text-dark-muted hover:text-white hover:bg-dark-panel transition-all duration-150 cursor-pointer; }
+    .nav-link.active { @apply text-o3c-300 bg-dark-panel border-l-2 border-o3c-400; }
+    .badge { @apply inline-flex items-center px-2 py-0.5 rounded text-xs font-medium; }
+    .badge-green  { @apply badge bg-emerald-900/50 text-emerald-300 ring-1 ring-emerald-700/50; }
+    .badge-red    { @apply badge bg-red-900/50 text-red-300 ring-1 ring-red-700/50; }
+    .badge-yellow { @apply badge bg-amber-900/50 text-amber-300 ring-1 ring-amber-700/50; }
+    .badge-blue   { @apply badge bg-o3c-800/50 text-o3c-300 ring-1 ring-o3c-700/50; }
+    .card  { @apply bg-dark-surface border border-dark-border rounded-xl p-5; }
+    .btn-primary { @apply px-4 py-2 bg-o3c-500 hover:bg-o3c-400 text-white rounded-lg text-sm font-medium transition-colors; }
+    .btn-ghost { @apply px-4 py-2 text-dark-muted hover:text-white hover:bg-dark-panel rounded-lg text-sm font-medium transition-colors; }
+    .btn-danger { @apply px-3 py-1.5 bg-red-900/30 hover:bg-red-800/50 text-red-400 rounded-lg text-sm font-medium transition-colors; }
+    .table-row { @apply border-b border-dark-border hover:bg-dark-panel/50 transition-colors; }
+    .stat-card { @apply card flex flex-col gap-2; }
+    .input { @apply bg-dark-panel border border-dark-border rounded-lg px-3 py-2 text-sm text-white placeholder-dark-muted focus:outline-none focus:border-o3c-400 focus:ring-1 focus:ring-o3c-400 w-full; }
+    .modal-overlay { @apply fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4; }
+    .modal { @apply bg-dark-surface border border-dark-border rounded-2xl p-6 w-full max-w-md shadow-2xl; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .spinner { animation: spin 1s linear infinite; }
+    @keyframes pulse-o3c { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
+    .pulse { animation: pulse-o3c 2s ease-in-out infinite; }
+  </style>
+</head>
+<body class="h-full font-sans" x-data="app()" x-init="init()">
+
+<!-- Layout -->
+<div class="flex h-screen overflow-hidden">
+
+  <!-- Sidebar -->
+  <aside class="w-56 flex-shrink-0 flex flex-col bg-dark-surface border-r border-dark-border">
+    <!-- Logo -->
+    <div class="p-4 border-b border-dark-border">
+      <div class="flex items-center gap-2.5">
+        <div class="w-7 h-7 rounded-lg bg-gradient-to-br from-o3c-400 to-o3c-600 flex items-center justify-center">
+          <svg class="w-4 h-4 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14M12 5l7 7-7 7"/>
+          </svg>
+        </div>
+        <div>
+          <div class="text-sm font-bold text-white leading-none">o3c</div>
+          <div class="text-[10px] text-dark-muted leading-none mt-0.5">Console</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Nav -->
+    <nav class="flex-1 p-3 space-y-1 overflow-y-auto">
+      <div class="text-[10px] font-semibold text-dark-muted uppercase tracking-wider px-3 pb-1 pt-2">Infrastructure</div>
+
+      <a class="nav-link" :class="{'active': page==='overview'}" @click="page='overview'">
+        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/></svg>
+        Vue d'ensemble
+      </a>
+      <a class="nav-link" :class="{'active': page==='machines'}" @click="page='machines'; loadVMs()">
+        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 3H5a2 2 0 00-2 2v4m6-6h10a2 2 0 012 2v4M9 3v18m0 0h10a2 2 0 002-2V9M9 21H5a2 2 0 01-2-2V9m0 0h18"/></svg>
+        Machines
+        <span class="ml-auto text-xs bg-dark-panel px-1.5 py-0.5 rounded" x-text="vms.length || ''"></span>
+      </a>
+      <a class="nav-link" :class="{'active': page==='images'}" @click="page='images'; loadImages()">
+        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4"/></svg>
+        Images OCI
+        <span class="ml-auto text-xs bg-dark-panel px-1.5 py-0.5 rounded" x-text="images.length || ''"></span>
+      </a>
+      <a class="nav-link" :class="{'active': page==='volumes'}" @click="page='volumes'">
+        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582 4-8 4s8 1.79 8 4"/></svg>
+        Volumes
+      </a>
+      <a class="nav-link" :class="{'active': page==='deploy'}" @click="page='deploy'">
+        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+        Déployer
+      </a>
+
+      <div class="text-[10px] font-semibold text-dark-muted uppercase tracking-wider px-3 pb-1 pt-4">Forge</div>
+      <a class="nav-link" href="https://forge.fly.ori3com.cloud" target="_blank">
+        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4"/></svg>
+        Forgejo
+        <svg class="w-3 h-3 ml-auto" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
+      </a>
+    </nav>
+
+    <!-- Host status -->
+    <div class="p-3 border-t border-dark-border">
+      <div class="flex items-center gap-2 text-xs text-dark-muted">
+        <div class="w-2 h-2 rounded-full" :class="hostOnline ? 'bg-emerald-400' : 'bg-red-400 pulse'"></div>
+        <span x-text="hostOnline ? 'ouiheberg · en ligne' : 'hôte inaccessible'"></span>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Main content -->
+  <main class="flex-1 overflow-y-auto">
+
+    <!-- Top bar -->
+    <div class="sticky top-0 z-10 bg-dark-base/80 backdrop-blur border-b border-dark-border px-6 py-3 flex items-center justify-between">
+      <div>
+        <h1 class="text-sm font-semibold text-white capitalize" x-text="pageTitle()"></h1>
+      </div>
+      <div class="flex items-center gap-3">
+        <div class="text-xs text-dark-muted" x-text="hostInfo"></div>
+        <button class="btn-primary" @click="showSpawnModal=true">
+          <span class="flex items-center gap-1.5">
+            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+            Nouvelle VM
+          </span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Page content -->
+    <div class="p-6">
+
+      <!-- OVERVIEW -->
+      <div x-show="page==='overview'">
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+          <div class="stat-card">
+            <div class="text-dark-muted text-xs font-medium uppercase tracking-wide">VMs actives</div>
+            <div class="text-3xl font-bold text-white" x-text="vms.filter(v=>v.status!=='stopped').length"></div>
+            <div class="text-xs text-dark-muted" x-text="vms.length + ' total'"></div>
+          </div>
+          <div class="stat-card">
+            <div class="text-dark-muted text-xs font-medium uppercase tracking-wide">Images OCI</div>
+            <div class="text-3xl font-bold text-white" x-text="images.length"></div>
+            <div class="text-xs text-dark-muted">Forgejo registry</div>
+          </div>
+          <div class="stat-card">
+            <div class="text-dark-muted text-xs font-medium uppercase tracking-wide">RAM allouée</div>
+            <div class="text-3xl font-bold text-white" x-text="totalMem() + ' MiB'"></div>
+            <div class="text-xs text-dark-muted">des VMs running</div>
+          </div>
+          <div class="stat-card">
+            <div class="text-dark-muted text-xs font-medium uppercase tracking-wide">Région</div>
+            <div class="text-2xl font-bold text-white">FSN1</div>
+            <div class="text-xs text-dark-muted">Hetzner · ouiheberg</div>
+          </div>
+        </div>
+
+        <!-- Recent VMs -->
+        <div class="card mb-4">
+          <div class="flex items-center justify-between mb-4">
+            <h2 class="text-sm font-semibold text-white">Machines récentes</h2>
+            <button class="text-xs text-o3c-300 hover:text-o3c-200" @click="page='machines'; loadVMs()">Voir tout →</button>
+          </div>
+          <template x-if="vms.length===0">
+            <p class="text-sm text-dark-muted text-center py-6">Aucune VM en cours — lancez-en une depuis "Machines"</p>
+          </template>
+          <table class="w-full text-sm" x-show="vms.length>0">
+            <thead>
+              <tr class="text-xs text-dark-muted border-b border-dark-border">
+                <th class="text-left pb-2 font-medium">Nom</th>
+                <th class="text-left pb-2 font-medium">Statut</th>
+                <th class="text-left pb-2 font-medium">IP</th>
+                <th class="text-left pb-2 font-medium">RAM</th>
+              </tr>
+            </thead>
+            <tbody>
+              <template x-for="vm in vms.slice(0,5)" :key="vm.id">
+                <tr class="table-row">
+                  <td class="py-2.5 pr-4 font-mono text-xs text-o3c-300" x-text="vm.id || vm.name"></td>
+                  <td class="py-2.5 pr-4"><span :class="statusBadge(vm.status)" x-text="vm.status || 'running'"></span></td>
+                  <td class="py-2.5 pr-4 font-mono text-xs text-dark-muted" x-text="vm.guest_ip || '—'"></td>
+                  <td class="py-2.5 font-mono text-xs text-dark-muted" x-text="(vm.mem_mib || vm.memory || '?') + ' MiB'"></td>
+                </tr>
+              </template>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Host info -->
+        <div class="card" x-show="hostData">
+          <h2 class="text-sm font-semibold text-white mb-3">Hôte · ouiheberg (82.41.137.33)</h2>
+          <div class="grid grid-cols-3 gap-4 text-sm">
+            <div><div class="text-dark-muted text-xs mb-1">CPU</div><div class="text-white font-mono" x-text="hostData?.cpu || '—'"></div></div>
+            <div><div class="text-dark-muted text-xs mb-1">RAM libre</div><div class="text-white font-mono" x-text="hostData?.mem_free_mb ? hostData.mem_free_mb + ' MiB' : '—'"></div></div>
+            <div><div class="text-dark-muted text-xs mb-1">Disque libre</div><div class="text-white font-mono" x-text="hostData?.disk_free_gb ? hostData.disk_free_gb + ' GiB' : '—'"></div></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- MACHINES -->
+      <div x-show="page==='machines'">
+        <div class="card">
+          <div class="flex items-center justify-between mb-4">
+            <h2 class="text-sm font-semibold text-white">Machines · <span x-text="vms.length"></span> VMs</h2>
+            <div class="flex items-center gap-2">
+              <button class="btn-ghost text-xs" @click="loadVMs()">
+                <span class="flex items-center gap-1.5">
+                  <svg class="w-3.5 h-3.5" :class="{'spinner': loadingVMs}" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+                  Rafraîchir
+                </span>
+              </button>
+              <button class="btn-primary text-xs" @click="showSpawnModal=true">+ Nouvelle VM</button>
+            </div>
+          </div>
+          <template x-if="vms.length===0 && !loadingVMs">
+            <div class="text-center py-12">
+              <svg class="w-10 h-10 text-dark-muted mx-auto mb-3" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 3H5a2 2 0 00-2 2v4m6-6h10a2 2 0 012 2v4M9 3v18m0 0h10a2 2 0 002-2V9M9 21H5a2 2 0 01-2-2V9m0 0h18"/></svg>
+              <p class="text-dark-muted text-sm">Aucune machine active</p>
+              <button class="btn-primary mt-4 text-xs" @click="showSpawnModal=true">Lancer une première VM</button>
+            </div>
+          </template>
+          <div x-show="loadingVMs" class="text-center py-8 text-dark-muted text-sm">Chargement…</div>
+          <table class="w-full text-sm" x-show="vms.length>0 && !loadingVMs">
+            <thead>
+              <tr class="text-xs text-dark-muted border-b border-dark-border">
+                <th class="text-left pb-3 font-medium">ID</th>
+                <th class="text-left pb-3 font-medium">Statut</th>
+                <th class="text-left pb-3 font-medium">IP invité</th>
+                <th class="text-left pb-3 font-medium">RAM</th>
+                <th class="text-left pb-3 font-medium">vCPU</th>
+                <th class="text-left pb-3 font-medium">Slot</th>
+                <th class="text-left pb-3 font-medium">Créé</th>
+                <th class="pb-3"></th>
+              </tr>
+            </thead>
+            <tbody>
+              <template x-for="vm in vms" :key="vm.id">
+                <tr class="table-row">
+                  <td class="py-3 pr-4 font-mono text-xs">
+                    <span class="text-o3c-300" x-text="vm.id || vm.name"></span>
+                    <div class="text-dark-muted text-[10px] mt-0.5" x-text="'PID ' + (vm.pid||'?')"></div>
+                  </td>
+                  <td class="py-3 pr-4"><span :class="statusBadge(vm.status)" x-text="vm.status || 'running'"></span></td>
+                  <td class="py-3 pr-4 font-mono text-xs text-dark-muted" x-text="vm.guest_ip || '—'"></td>
+                  <td class="py-3 pr-4 font-mono text-xs text-white" x-text="(vm.mem_mib||vm.memory||'?') + ' MiB'"></td>
+                  <td class="py-3 pr-4 font-mono text-xs text-white" x-text="vm.vcpu || vm.cpu || 1"></td>
+                  <td class="py-3 pr-4 font-mono text-xs text-dark-muted" x-text="vm.slot ?? '—'"></td>
+                  <td class="py-3 pr-4 text-xs text-dark-muted" x-text="fmt(vm.created_at)"></td>
+                  <td class="py-3">
+                    <button class="btn-danger" @click="confirmKill(vm)">Arrêter</button>
+                  </td>
+                </tr>
+              </template>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- IMAGES OCI -->
+      <div x-show="page==='images'">
+        <div class="card">
+          <div class="flex items-center justify-between mb-4">
+            <h2 class="text-sm font-semibold text-white">Images OCI · <span x-text="images.length"></span> dépôts</h2>
+            <a href="https://forge.fly.ori3com.cloud" target="_blank" class="btn-ghost text-xs flex items-center gap-1.5">
+              Ouvrir Forgejo
+              <svg class="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
+            </a>
+          </div>
+          <div x-show="loadingImages" class="text-center py-8 text-dark-muted text-sm">Chargement…</div>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3" x-show="!loadingImages">
+            <template x-for="img in images" :key="img.name">
+              <div class="bg-dark-panel border border-dark-border rounded-lg p-4 hover:border-o3c-400/50 transition-colors">
+                <div class="flex items-start justify-between">
+                  <div>
+                    <div class="text-sm font-mono text-o3c-300" x-text="img.name"></div>
+                    <div class="text-xs text-dark-muted mt-1" x-text="(img.tags||[]).length + ' tag(s)'"></div>
+                  </div>
+                  <button class="btn-primary text-xs" @click="deployFromImage(img)">Déployer</button>
+                </div>
+                <div class="flex flex-wrap gap-1 mt-2" x-show="img.tags && img.tags.length">
+                  <template x-for="tag in (img.tags||[]).slice(0,4)" :key="tag">
+                    <span class="badge-blue font-mono" x-text="tag"></span>
+                  </template>
+                  <span class="badge bg-dark-border/50 text-dark-muted" x-show="img.tags && img.tags.length > 4" x-text="'+' + (img.tags.length - 4)"></span>
+                </div>
+              </div>
+            </template>
+            <div x-show="images.length===0" class="col-span-2 text-center py-10 text-dark-muted text-sm">
+              Aucune image — poussez une image via <code class="text-o3c-300">docker push forge.fly.ori3com.cloud/…</code>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- VOLUMES -->
+      <div x-show="page==='volumes'">
+        <div class="card">
+          <h2 class="text-sm font-semibold text-white mb-4">Volumes ZeroFS</h2>
+          <div class="text-center py-12">
+            <svg class="w-10 h-10 text-dark-muted mx-auto mb-3" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582 4-8 4s8 1.79 8 4"/></svg>
+            <p class="text-dark-muted text-sm">Gestion des volumes ZeroFS à venir</p>
+            <p class="text-dark-muted text-xs mt-1">Volumes disponibles via l'API hôte · <code>/opt/zerofs/configs/</code></p>
+          </div>
+        </div>
+      </div>
+
+      <!-- DEPLOY -->
+      <div x-show="page==='deploy'">
+        <div class="card max-w-lg">
+          <h2 class="text-sm font-semibold text-white mb-4">Déclencher un déploiement</h2>
+          <div class="space-y-4">
+            <div>
+              <label class="block text-xs text-dark-muted mb-1.5">Projet (nom de l'image)</label>
+              <input class="input" x-model="deploy.project" placeholder="mon-app" />
+            </div>
+            <div>
+              <label class="block text-xs text-dark-muted mb-1.5">Branche</label>
+              <input class="input" x-model="deploy.branch" placeholder="main" />
+            </div>
+            <div>
+              <label class="block text-xs text-dark-muted mb-1.5">URL du dépôt git (optionnel)</label>
+              <input class="input" x-model="deploy.repo" placeholder="https://forge.fly.ori3com.cloud/dr-basalt/mon-app" />
+            </div>
+            <button class="btn-primary w-full" @click="triggerDeploy()" :disabled="!deploy.project || deploying">
+              <span x-text="deploying ? 'Déploiement…' : 'Lancer le build & déploiement'"></span>
+            </button>
+            <div x-show="deployResult" class="text-xs font-mono bg-dark-panel rounded p-3 text-o3c-300" x-text="deployResult"></div>
+            <div x-show="deployError" class="text-xs text-red-400 bg-red-900/20 rounded p-3" x-text="deployError"></div>
+          </div>
+        </div>
+      </div>
+
+    </div><!-- /content -->
+  </main>
+</div><!-- /layout -->
+
+<!-- Spawn VM Modal -->
+<div class="modal-overlay" x-show="showSpawnModal" @click.self="showSpawnModal=false" x-cloak>
+  <div class="modal">
+    <div class="flex items-center justify-between mb-5">
+      <h3 class="text-base font-semibold text-white">Lancer une microVM</h3>
+      <button @click="showSpawnModal=false" class="text-dark-muted hover:text-white">
+        <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+      </button>
+    </div>
+    <div class="space-y-3">
+      <div>
+        <label class="block text-xs text-dark-muted mb-1.5">Nom</label>
+        <input class="input" x-model="spawn.name" placeholder="ma-vm-01" />
+      </div>
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="block text-xs text-dark-muted mb-1.5">RAM (MiB)</label>
+          <input class="input" type="number" x-model.number="spawn.mem" min="128" step="128" />
+        </div>
+        <div>
+          <label class="block text-xs text-dark-muted mb-1.5">vCPU</label>
+          <input class="input" type="number" x-model.number="spawn.cpu" min="1" max="4" />
+        </div>
+      </div>
+      <div>
+        <label class="block text-xs text-dark-muted mb-1.5">Disque (GiB)</label>
+        <input class="input" type="number" x-model.number="spawn.disk" min="1" max="20" />
+      </div>
+      <div>
+        <label class="block text-xs text-dark-muted mb-1.5">Image de base (optionnel)</label>
+        <select class="input" x-model="spawn.base">
+          <option value="">— ubuntu-24.04 par défaut —</option>
+          <option value="/opt/firecracker/builder-base.ext4">builder-base (5 GiB)</option>
+          <option value="/opt/firecracker/opensandbox-base.ext4">opensandbox-base (5 GiB)</option>
+          <template x-for="img in images.slice(0,10)" :key="img.name">
+            <option :value="'/opt/firecracker/rootfs/' + img.name.split('/').pop() + '/latest.ext4'" x-text="img.name"></option>
+          </template>
+        </select>
+      </div>
+      <div x-show="spawnError" class="text-xs text-red-400 bg-red-900/20 rounded p-2" x-text="spawnError"></div>
+      <button class="btn-primary w-full mt-2" @click="spawnVM()" :disabled="!spawn.name || spawning">
+        <span x-text="spawning ? 'Démarrage…' : 'Lancer la VM'"></span>
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- Kill confirm Modal -->
+<div class="modal-overlay" x-show="killTarget" @click.self="killTarget=null" x-cloak>
+  <div class="modal">
+    <h3 class="text-base font-semibold text-white mb-2">Arrêter la machine</h3>
+    <p class="text-sm text-dark-muted mb-5">Êtes-vous sûr de vouloir arrêter <span class="text-white font-mono" x-text="killTarget?.id"></span> ?</p>
+    <div class="flex gap-3">
+      <button class="btn-ghost flex-1" @click="killTarget=null">Annuler</button>
+      <button class="flex-1 px-4 py-2 bg-red-700 hover:bg-red-600 text-white rounded-lg text-sm font-medium transition-colors" @click="killVM(killTarget)">Arrêter</button>
+    </div>
+  </div>
+</div>
+
+<script src="https://unpkg.com/alpinejs@3.x.x/dist/cdn.min.js" defer></script>
+<script>
+function app() {
+  return {
+    page: 'overview',
+    vms: [],
+    images: [],
+    hostData: null,
+    hostOnline: false,
+    hostInfo: '',
+    loadingVMs: false,
+    loadingImages: false,
+    showSpawnModal: false,
+    spawn: { name: '', mem: 256, cpu: 1, disk: 2, base: '' },
+    spawning: false,
+    spawnError: '',
+    killTarget: null,
+    deploy: { project: '', branch: 'main', repo: '' },
+    deploying: false,
+    deployResult: '',
+    deployError: '',
+
+    pageTitle() {
+      const m = { overview: 'Vue d\'ensemble', machines: 'Machines', images: 'Images OCI', volumes: 'Volumes', deploy: 'Déployer' };
+      return m[this.page] || this.page;
+    },
+
+    async init() {
+      await Promise.all([this.loadVMs(), this.loadImages(), this.loadHost()]);
+    },
+
+    async loadVMs() {
+      this.loadingVMs = true;
+      try {
+        const r = await fetch('/api/vms');
+        const d = await r.json();
+        this.vms = Array.isArray(d) ? d : (d.vms || []);
+      } catch { this.vms = []; }
+      this.loadingVMs = false;
+    },
+
+    async loadImages() {
+      this.loadingImages = true;
+      try {
+        const r = await fetch('/api/images');
+        const d = await r.json();
+        this.images = d.images || [];
+      } catch { this.images = []; }
+      this.loadingImages = false;
+    },
+
+    async loadHost() {
+      try {
+        const r = await fetch('/api/host');
+        this.hostData = await r.json();
+        this.hostOnline = true;
+        this.hostInfo = this.hostData?.mem_free_mb ? `RAM libre: ${this.hostData.mem_free_mb} MiB` : 'ouiheberg';
+      } catch {
+        this.hostOnline = false;
+        this.hostInfo = '';
+      }
+    },
+
+    totalMem() {
+      return this.vms.reduce((s, v) => s + (v.mem_mib || v.memory || 0), 0);
+    },
+
+    statusBadge(s) {
+      if (!s || s === 'running') return 'badge-green';
+      if (s === 'stopped' || s === 'failed') return 'badge-red';
+      if (s === 'starting') return 'badge-yellow';
+      return 'badge-blue';
+    },
+
+    fmt(ts) {
+      if (!ts) return '—';
+      try { return new Date(ts).toLocaleString('fr-FR', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }); }
+      catch { return ts; }
+    },
+
+    async spawnVM() {
+      this.spawning = true; this.spawnError = '';
+      try {
+        const payload = { name: this.spawn.name, mem: this.spawn.mem, cpu: this.spawn.cpu, disk: this.spawn.disk };
+        if (this.spawn.base) payload.base = this.spawn.base;
+        const r = await fetch('/api/vms', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+        if (!r.ok) { const e = await r.json(); throw new Error(e.detail || r.statusText); }
+        this.showSpawnModal = false;
+        this.spawn = { name: '', mem: 256, cpu: 1, disk: 2, base: '' };
+        await this.loadVMs();
+        this.page = 'machines';
+      } catch(e) { this.spawnError = e.message; }
+      this.spawning = false;
+    },
+
+    confirmKill(vm) { this.killTarget = vm; },
+
+    async killVM(vm) {
+      try {
+        await fetch(`/api/vms/${vm.id}`, { method: 'DELETE' });
+        this.killTarget = null;
+        await this.loadVMs();
+      } catch(e) { alert('Erreur: ' + e.message); }
+    },
+
+    deployFromImage(img) {
+      this.deploy.project = img.name.split('/').pop() || img.name;
+      this.page = 'deploy';
+    },
+
+    async triggerDeploy() {
+      this.deploying = true; this.deployResult = ''; this.deployError = '';
+      try {
+        const r = await fetch('/api/deploy', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(this.deploy) });
+        if (!r.ok) { const e = await r.json(); throw new Error(e.detail || r.statusText); }
+        const d = await r.json();
+        this.deployResult = JSON.stringify(d, null, 2);
+      } catch(e) { this.deployError = e.message; }
+      this.deploying = false;
+    }
+  };
+}
+</script>
+</body>
+</html>
