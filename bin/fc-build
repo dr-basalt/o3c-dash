@@ -1,0 +1,158 @@
+#!/usr/bin/env bash
+# fc-build --repo=<URL> --sha=<SHA> --project=<name> [--branch=<branch>] [--token=<git-token>]
+# Builds a git repo into an OCI image (pushed to Forgejo) + ext4 rootfs.
+set -euo pipefail
+
+REPO="" SHA="" PROJECT="" BRANCH="main" GIT_TOKEN=""
+REGISTRY="forge.fly.ori3com.cloud"
+REGISTRY_USER="dr-basalt"
+REGISTRY_PASS="Basalt1234!"
+ROOTFS_DIR="/opt/firecracker/rootfs"
+
+for arg in "$@"; do
+  case $arg in
+    --repo=*)    REPO="${arg#*=}" ;;
+    --sha=*)     SHA="${arg#*=}" ;;
+    --project=*) PROJECT="${arg#*=}" ;;
+    --branch=*)  BRANCH="${arg#*=}" ;;
+    --token=*)   GIT_TOKEN="${arg#*=}" ;;
+  esac
+done
+
+[ -n "$REPO" ]    || { echo "ERROR: --repo= required" >&2; exit 1; }
+[ -n "$PROJECT" ] || { echo "ERROR: --project= required" >&2; exit 1; }
+[ -n "$SHA" ]     || SHA="HEAD"
+
+SHORT_SHA="${SHA:0:12}"
+IMAGE_TAG="sha-${SHORT_SHA}"
+# OCI tags must be lowercase
+PROJECT_LOWER=$(echo "$PROJECT" | tr '[:upper:]' '[:lower:]')
+FULL_IMAGE="${REGISTRY}/${REGISTRY_USER}/${PROJECT_LOWER}:${IMAGE_TAG}"
+BRANCH_IMAGE="${REGISTRY}/${REGISTRY_USER}/${PROJECT_LOWER}:branch-${BRANCH}"
+
+mkdir -p "$ROOTFS_DIR/$PROJECT"
+OUTPUT_ROOTFS="$ROOTFS_DIR/$PROJECT/${SHORT_SHA}.ext4"
+
+echo "=== fc-build ==="
+echo "  repo:    $REPO"
+echo "  sha:     $SHA (short: $SHORT_SHA)"
+echo "  project: $PROJECT"
+echo "  image:   $FULL_IMAGE"
+echo "  rootfs:  $OUTPUT_ROOTFS"
+
+# Spawn ephemeral build VM (name: b-<proj8>-<sha8>)
+echo "[fc-build] spawning build VM..."
+BUILD_VM="b-${PROJECT:0:8}-${SHORT_SHA:0:8}"
+/opt/firecracker/bin/fc-spawn --name="$BUILD_VM" --mem=2048 --cpu=2 --disk=5 \
+  --base=/opt/firecracker/builder-base.ext4 2>&1
+BUILD_IP=$(python3 -c "import json; d=json.load(open('/opt/firecracker/vms/$BUILD_VM/meta.json')); print(d['guest_ip'])")
+BUILD_KEY="/opt/firecracker/vms/${BUILD_VM}/id_fc"
+
+echo "[fc-build] build VM at $BUILD_IP"
+
+cleanup() {
+  echo "[fc-build] cleaning up VM $BUILD_VM..."
+  /opt/firecracker/bin/fc-kill "$BUILD_VM" 2>/dev/null || true
+}
+trap cleanup EXIT
+
+SSH_OPTS="-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -i $BUILD_KEY"
+
+# Prepare authenticated repo URL if token provided
+CLONE_URL="$REPO"
+if [ -n "$GIT_TOKEN" ]; then
+  CLONE_URL=$(echo "$REPO" | sed "s|https://|https://x-token:${GIT_TOKEN}@|")
+fi
+
+# Run build inside VM — write script file to avoid heredoc quoting issues
+BUILD_SCRIPT=$(mktemp /tmp/build-script-XXXXXX.sh)
+cat > "$BUILD_SCRIPT" << BSEOF
+#!/usr/bin/env bash
+set -euo pipefail
+export DOCKER_BUILDKIT=1
+
+# Wait for Docker to be ready
+for i in \$(seq 1 30); do
+  docker info >/dev/null 2>&1 && break
+  sleep 0.5
+done
+
+# Login to Forgejo registry
+echo "${REGISTRY_PASS}" | docker login ${REGISTRY} -u ${REGISTRY_USER} --password-stdin 2>&1
+
+# Clone repo
+mkdir -p /build && cd /build
+git clone --depth=200 "${CLONE_URL}" app 2>&1
+cd app
+
+# Checkout specific SHA if not HEAD
+if [ "${SHA}" != "HEAD" ]; then
+  git fetch --depth=1 origin "${SHA}" 2>/dev/null || true
+  git checkout "${SHA}" 2>/dev/null || true
+fi
+
+SHORT_SHA=\$(git rev-parse --short HEAD 2>/dev/null || echo "${SHORT_SHA}")
+echo "Building SHA: \$SHORT_SHA"
+
+# Select builder
+if [ -f machine.toml ]; then
+  BUILDER=\$(grep -oP '(?<=builder = ")[^"]+' machine.toml 2>/dev/null || echo "")
+elif [ -f Dockerfile ]; then
+  BUILDER="dockerfile"
+else
+  BUILDER="railpack"
+fi
+echo "Selected builder: \$BUILDER"
+
+# Build
+case "\$BUILDER" in
+  dockerfile|"")
+    docker build -t "${FULL_IMAGE}" -t "${BRANCH_IMAGE}" . 2>&1
+    ;;
+  railpack)
+    # railpack build outputs a docker image
+    if ! railpack build . --image-name "${FULL_IMAGE}" 2>&1; then
+      echo "railpack build failed — trying Dockerfile approach"
+      # railpack can generate a Dockerfile
+      railpack generate . --output Dockerfile.gen 2>&1 || true
+      [ -f Dockerfile.gen ] && mv Dockerfile.gen Dockerfile || {
+        echo "No Dockerfile generated, creating minimal one"
+        cat > Dockerfile << 'DFEOF'
+FROM node:20-alpine
+WORKDIR /app
+COPY package*.json ./
+RUN npm install --production 2>/dev/null || true
+COPY . .
+ENV PORT=8080
+EXPOSE 8080
+CMD ["npm", "start"]
+DFEOF
+      }
+      docker build -t "${FULL_IMAGE}" -t "${BRANCH_IMAGE}" . 2>&1
+    else
+      docker tag "${FULL_IMAGE}" "${BRANCH_IMAGE}" 2>/dev/null || true
+    fi
+    ;;
+  *)
+    echo "ERROR: unknown builder \$BUILDER" >&2; exit 1
+    ;;
+esac
+
+# Push to registry
+docker push "${FULL_IMAGE}" 2>&1
+docker push "${BRANCH_IMAGE}" 2>&1
+echo "PUSHED: ${FULL_IMAGE}"
+BSEOF
+
+echo "[fc-build] running build script in VM..."
+chmod +x "$BUILD_SCRIPT"
+scp $SSH_OPTS "$BUILD_SCRIPT" root@"$BUILD_IP":/tmp/build.sh 2>&1
+ssh $SSH_OPTS root@"$BUILD_IP" bash /tmp/build.sh
+rm -f "$BUILD_SCRIPT"
+
+echo "[fc-build] build complete, converting OCI → rootfs..."
+/opt/firecracker/bin/oci-to-rootfs "${FULL_IMAGE}" "$OUTPUT_ROOTFS" 2>&1
+
+echo "=== fc-build SUCCESS ==="
+echo "  image:  $FULL_IMAGE"
+echo "  rootfs: $OUTPUT_ROOTFS ($(du -sh "$OUTPUT_ROOTFS" | cut -f1))"

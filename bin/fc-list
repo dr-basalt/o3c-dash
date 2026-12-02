@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+# fc-list [--json]
+set -euo pipefail
+BASE=/opt/firecracker; VMDIR=$BASE/vms
+JSON=0; [ "${1:-}" = "--json" ] && JSON=1
+
+[ -d "$VMDIR" ] || { [ $JSON -eq 1 ] && echo "[]" || echo "(no VMs)"; exit 0; }
+
+VMS=()
+for vmpath in "$VMDIR"/*/; do
+  [ -f "$vmpath/meta.json" ] || continue
+  [[ "$vmpath" =~ /slot-[0-9]+/$ ]] && continue  # skip slot symlinks
+  PID=$(cat "$vmpath/pid" 2>/dev/null || echo "")
+  if [ -n "$PID" ] && kill -0 "$PID" 2>/dev/null; then
+    STATUS=running
+  else
+    STATUS=dead
+  fi
+  if [ $JSON -eq 1 ]; then
+    VMS+=( "$(jq --arg s "$STATUS" '. + {status: $s}' "$vmpath/meta.json")" )
+  else
+    ID=$(jq -r '.id' "$vmpath/meta.json")
+    IP=$(jq -r '.guest_ip' "$vmpath/meta.json")
+    MEM=$(jq -r '.mem_mib' "$vmpath/meta.json")
+    CPU=$(jq -r '.vcpu' "$vmpath/meta.json")
+    BORN=$(jq -r '.created_at' "$vmpath/meta.json")
+    printf "%-24s  %-16s  %4sMiB  %s vCPU  %s  %s\n" "$ID" "$IP" "$MEM" "$CPU" "$STATUS" "$BORN"
+  fi
+done
+
+if [ $JSON -eq 1 ]; then
+  echo "[$(IFS=,; echo "${VMS[*]}")]"
+fi

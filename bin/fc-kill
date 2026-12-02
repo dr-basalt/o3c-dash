@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# fc-kill <ID>
+set -euo pipefail
+BASE=/opt/firecracker; VMDIR=$BASE/vms
+ID="${1:-}"
+[ -n "$ID" ] || { echo "Usage: fc-kill <ID>" >&2; exit 1; }
+VMPATH="$VMDIR/$ID"
+[ -d "$VMPATH" ] || { echo "ERROR: VM '$ID' not found" >&2; exit 1; }
+
+PID=$(cat "$VMPATH/pid" 2>/dev/null || echo "")
+TAP=$(jq -r '.tap // empty' "$VMPATH/meta.json" 2>/dev/null || echo "")
+SLOT=$(jq -r '.slot // empty' "$VMPATH/meta.json" 2>/dev/null || echo "")
+
+[ -n "$PID" ] && kill "$PID" 2>/dev/null && echo "[fc-kill] killed PID $PID" || true
+[ -n "$TAP" ] && ip link del "$TAP" 2>/dev/null && echo "[fc-kill] removed TAP $TAP" || true
+[ -n "$SLOT" ] && rm -f "$VMDIR/slot-$SLOT"
+rm -rf "$VMPATH"
+echo "[fc-kill] $ID removed"
