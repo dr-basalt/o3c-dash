@@ -90,17 +90,23 @@ async def host_status():
 @app.get("/api/images")
 async def list_images():
     try:
-        data = await _get(f"{FORGE}/v2/_catalog",
-                          headers={**forge_headers(), "Accept": "application/json"})
-        repos = data.get("repositories", [])
+        # Use Forgejo packages API (OCI = container type)
+        packages = await _get(
+            f"{FORGE}/api/v1/packages/{FORGE_USER}?type=container&limit=50",
+            headers=forge_headers(),
+        )
         images = []
-        for repo in repos:
-            try:
-                tags = await _get(f"{FORGE}/v2/{repo}/tags/list",
-                                   headers=forge_headers())
-                images.append({"name": repo, "tags": tags.get("tags", [])})
-            except Exception:
-                images.append({"name": repo, "tags": []})
+        seen = set()
+        for pkg in (packages if isinstance(packages, list) else []):
+            name = pkg.get("name", "")
+            ver  = pkg.get("version", "")
+            if name not in seen:
+                seen.add(name)
+                images.append({"name": name, "tags": [ver]})
+            else:
+                for img in images:
+                    if img["name"] == name and ver not in img["tags"]:
+                        img["tags"].append(ver)
         return {"images": images}
     except Exception as e:
         raise HTTPException(502, str(e))
