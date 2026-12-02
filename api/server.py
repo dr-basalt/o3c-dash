@@ -183,6 +183,54 @@ async def flyio_list(req: FlyListReq):
     except Exception as e:
         raise HTTPException(502, str(e))
 
+# ─── Koyeb proxy ─────────────────────────────────────────────────────────────
+
+class KoyebListReq(BaseModel):
+    token: str
+
+@app.post("/api/koyeb/list")
+async def koyeb_list(req: KoyebListReq):
+    hdrs = {"Authorization": f"Bearer {req.token}"}
+    try:
+        apps_data = await _get("https://app.koyeb.com/v1/apps", headers=hdrs)
+        apps = apps_data.get("apps") or []
+        out = []
+        for a in apps:
+            app_id = a.get("id", "")
+            app_name = a.get("name", "")
+            try:
+                svc_data = await _get(
+                    f"https://app.koyeb.com/v1/services?app_id={app_id}", headers=hdrs)
+                services = svc_data.get("services") or []
+            except Exception:
+                services = []
+            out.append({
+                "id": app_id, "name": app_name,
+                "status": a.get("status", ""), "services": services
+            })
+        return {"apps": out}
+    except Exception as e:
+        raise HTTPException(502, str(e))
+
+# ─── Custom provider proxy ───────────────────────────────────────────────────
+
+class CustomListReq(BaseModel):
+    base_url: str
+    auth_header: str = "Authorization"
+    auth_value: str
+    apps_path: str = "/v1/apps"
+    services_path: str = ""
+
+@app.post("/api/custom/list")
+async def custom_list(req: CustomListReq):
+    hdrs = {req.auth_header: req.auth_value}
+    try:
+        data = await _get(
+            f"{req.base_url.rstrip('/')}{req.apps_path}", headers=hdrs)
+        return {"raw": data, "source": req.base_url}
+    except Exception as e:
+        raise HTTPException(502, str(e))
+
 # ─── Frontend ────────────────────────────────────────────────────────────────
 
 STATIC_DIR = os.path.join(os.path.dirname(__file__), "static")

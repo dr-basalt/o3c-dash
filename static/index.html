@@ -59,6 +59,12 @@
     .preset-btn{font-size:.7rem;padding:.2rem .5rem;border-radius:.3rem;border:1px solid #36344d;color:#727586;background:transparent;cursor:pointer;transition:all 150ms;white-space:nowrap;touch-action:manipulation}
     .preset-btn:hover{border-color:#8c85ff;color:#8c85ff}
     .preset-btn.on{border-color:#673de6;background:rgba(31,19,70,.5);color:#8c85ff}
+    .tab-btn{padding:.375rem .75rem;border-radius:.5rem;font-size:.8rem;font-weight:500;border:1px solid #36344d;cursor:pointer;transition:all 150ms;background:transparent;color:#727586}
+    .tab-btn:hover{border-color:#8c85ff;color:#8c85ff}
+    .tab-btn.on{background:#231c40;border-color:#673de6;color:#8c85ff}
+    .radio-card{border:1px solid #36344d;border-radius:.5rem;padding:.75rem;cursor:pointer;transition:all 150ms}
+    .radio-card:hover{border-color:#8c85ff}
+    .radio-card.on{border-color:#673de6;background:rgba(31,19,70,.2)}
     @keyframes spin{to{transform:rotate(360deg)}}
     .spinner{animation:spin 1s linear infinite}
     @keyframes po{0%,100%{opacity:1}50%{opacity:.4}}
@@ -67,9 +73,7 @@
 </head>
 <body class="h-full font-sans" x-data="app()" x-init="init()">
 
-<!-- Mobile backdrop -->
-<div x-show="sidebarOpen" x-cloak @click="sidebarOpen=false"
-  class="fixed inset-0 bg-black/50 z-20 lg:hidden"></div>
+<div x-show="sidebarOpen" x-cloak @click="sidebarOpen=false" class="fixed inset-0 bg-black/50 z-20 lg:hidden"></div>
 
 <div class="flex h-screen overflow-hidden">
 
@@ -95,8 +99,7 @@
     <nav class="flex-1 p-3 space-y-0.5 overflow-y-auto">
       <div class="text-[10px] font-semibold text-dark-muted uppercase tracking-wider px-3 pb-1 pt-2">Infrastructure</div>
       <a class="nav-link" :class="{'active':page==='overview'}" @click="go('overview')">
-        <svg class="w-4 h-4 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/></svg>
-        Vue d'ensemble
+        <svg class="w-4 h-4 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/></svg>Vue d'ensemble
       </a>
       <a class="nav-link" :class="{'active':page==='machines'}" @click="go('machines');loadVMs()">
         <svg class="w-4 h-4 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 3H5a2 2 0 00-2 2v4m6-6h10a2 2 0 012 2v4M9 3v18m0 0h10a2 2 0 002-2V9M9 21H5a2 2 0 01-2-2V9m0 0h18"/></svg>
@@ -112,20 +115,26 @@
         <svg class="w-4 h-4 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582 4-8 4s8 1.79 8 4"/></svg>
         Volumes
       </a>
+
       <div class="text-[10px] font-semibold text-dark-muted uppercase tracking-wider px-3 pb-1 pt-4">Build & Deploy</div>
+      <a class="nav-link" :class="{'active':page==='apps'}" @click="go('apps')">
+        <svg class="w-4 h-4 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>
+        Lancer une app
+      </a>
       <a class="nav-link" :class="{'active':page==='deploy'}" @click="go('deploy')">
         <svg class="w-4 h-4 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
-        Déployer
+        Build & déployer
       </a>
       <a class="nav-link" :class="{'active':page==='github'}" @click="go('github')">
         <svg class="w-4 h-4 flex-shrink-0" fill="currentColor" viewBox="0 0 24 24"><path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0024 12c0-6.63-5.37-12-12-12z"/></svg>
         GitHub
         <span x-show="ghUser" class="ml-auto w-2 h-2 rounded-full bg-emerald-400 flex-shrink-0"></span>
       </a>
-      <a class="nav-link" :class="{'active':page==='import'}" @click="go('import')">
-        <svg class="w-4 h-4 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
-        Import Fly.io
+      <a class="nav-link" :class="{'active':page==='migrate'}" @click="go('migrate')">
+        <svg class="w-4 h-4 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"/></svg>
+        Migration
       </a>
+
       <div class="text-[10px] font-semibold text-dark-muted uppercase tracking-wider px-3 pb-1 pt-4">Forge</div>
       <a class="nav-link" href="https://forge.fly.ori3com.cloud" target="_blank" @click="sidebarOpen=false">
         <svg class="w-4 h-4 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4"/></svg>
@@ -149,9 +158,8 @@
   <!-- Main area -->
   <div class="flex-1 flex flex-col min-w-0 overflow-hidden">
 
-    <!-- Top bar -->
     <div class="sticky top-0 z-10 bg-dark-base/90 backdrop-blur border-b border-dark-border px-4 py-3 flex items-center gap-3">
-      <button class="lg:hidden text-dark-muted hover:text-white p-1 -ml-1 flex-shrink-0 touch-manipulation" @click="sidebarOpen=true">
+      <button class="lg:hidden text-dark-muted hover:text-white p-1 -ml-1 flex-shrink-0" @click="sidebarOpen=true">
         <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/></svg>
       </button>
       <h1 class="text-sm font-semibold text-white flex-1 truncate" x-text="pageTitle()"></h1>
@@ -159,8 +167,7 @@
         <span class="text-xs text-dark-muted hidden sm:block" x-text="hostInfo"></span>
         <button class="btn-primary text-xs py-1.5 px-3" @click="showSpawnModal=true">
           <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
-          <span class="hidden sm:inline">Nouvelle VM</span>
-          <span class="sm:hidden">VM</span>
+          <span class="hidden sm:inline">Nouvelle VM</span><span class="sm:hidden">VM</span>
         </button>
       </div>
     </div>
@@ -170,53 +177,18 @@
       <!-- OVERVIEW -->
       <div x-show="page==='overview'">
         <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-4">
-          <div class="stat-card">
-            <div class="text-dark-muted text-xs font-medium uppercase tracking-wide">VMs actives</div>
-            <div class="text-2xl lg:text-3xl font-bold text-white" x-text="vms.filter(v=>v.status!=='stopped').length"></div>
-            <div class="text-xs text-dark-muted" x-text="vms.length+' total'"></div>
-          </div>
-          <div class="stat-card">
-            <div class="text-dark-muted text-xs font-medium uppercase tracking-wide">Images OCI</div>
-            <div class="text-2xl lg:text-3xl font-bold text-white" x-text="images.length"></div>
-            <div class="text-xs text-dark-muted">Forgejo registry</div>
-          </div>
-          <div class="stat-card">
-            <div class="text-dark-muted text-xs font-medium uppercase tracking-wide">RAM allouée</div>
-            <div class="text-2xl lg:text-3xl font-bold text-white" x-text="totalMem()+' MiB'"></div>
-            <div class="text-xs text-dark-muted">des VMs running</div>
-          </div>
-          <div class="stat-card">
-            <div class="text-dark-muted text-xs font-medium uppercase tracking-wide">Région</div>
-            <div class="text-xl lg:text-2xl font-bold text-white">FSN1</div>
-            <div class="text-xs text-dark-muted">Hetzner · ouiheberg</div>
-          </div>
+          <div class="stat-card"><div class="text-dark-muted text-xs font-medium uppercase tracking-wide">VMs actives</div><div class="text-2xl lg:text-3xl font-bold text-white" x-text="vms.filter(v=>v.status!=='stopped').length"></div><div class="text-xs text-dark-muted" x-text="vms.length+' total'"></div></div>
+          <div class="stat-card"><div class="text-dark-muted text-xs font-medium uppercase tracking-wide">Images OCI</div><div class="text-2xl lg:text-3xl font-bold text-white" x-text="images.length"></div><div class="text-xs text-dark-muted">Forgejo registry</div></div>
+          <div class="stat-card"><div class="text-dark-muted text-xs font-medium uppercase tracking-wide">RAM allouée</div><div class="text-2xl lg:text-3xl font-bold text-white" x-text="totalMem()+' MiB'"></div><div class="text-xs text-dark-muted">des VMs running</div></div>
+          <div class="stat-card"><div class="text-dark-muted text-xs font-medium uppercase tracking-wide">Région</div><div class="text-xl lg:text-2xl font-bold text-white">FSN1</div><div class="text-xs text-dark-muted">Hetzner · ouiheberg</div></div>
         </div>
         <div class="card mb-4">
           <div class="flex items-center justify-between mb-4">
             <h2 class="text-sm font-semibold text-white">Machines récentes</h2>
             <button class="text-xs text-o3c-300 hover:text-o3c-200" @click="go('machines');loadVMs()">Voir tout →</button>
           </div>
-          <div x-show="vms.length===0" class="text-sm text-dark-muted text-center py-6">Aucune VM — lancez-en une depuis "Machines"</div>
-          <div x-show="vms.length>0" class="overflow-x-auto">
-            <table class="w-full text-sm" style="min-width:380px">
-              <thead><tr class="text-xs text-dark-muted border-b border-dark-border">
-                <th class="text-left pb-2 font-medium">Nom</th>
-                <th class="text-left pb-2 font-medium">Statut</th>
-                <th class="text-left pb-2 font-medium">IP</th>
-                <th class="text-left pb-2 font-medium">RAM</th>
-              </tr></thead>
-              <tbody>
-                <template x-for="vm in vms.slice(0,5)" :key="vm.id">
-                  <tr class="trow">
-                    <td class="py-2.5 pr-4 font-mono text-xs text-o3c-300" x-text="vm.id||vm.name"></td>
-                    <td class="py-2.5 pr-4"><span :class="statusBadge(vm.status)" x-text="vm.status||'running'"></span></td>
-                    <td class="py-2.5 pr-4 font-mono text-xs text-dark-muted" x-text="vm.guest_ip||'—'"></td>
-                    <td class="py-2.5 font-mono text-xs text-dark-muted" x-text="(vm.mem_mib||vm.memory||'?')+' MiB'"></td>
-                  </tr>
-                </template>
-              </tbody>
-            </table>
-          </div>
+          <div x-show="vms.length===0" class="text-sm text-dark-muted text-center py-6">Aucune VM</div>
+          <div x-show="vms.length>0" class="overflow-x-auto"><table class="w-full text-sm" style="min-width:360px"><thead><tr class="text-xs text-dark-muted border-b border-dark-border"><th class="text-left pb-2 font-medium">Nom</th><th class="text-left pb-2 font-medium">Statut</th><th class="text-left pb-2 font-medium">IP</th><th class="text-left pb-2 font-medium">RAM</th></tr></thead><tbody><template x-for="vm in vms.slice(0,5)" :key="vm.id"><tr class="trow"><td class="py-2.5 pr-4 font-mono text-xs text-o3c-300" x-text="vm.id||vm.name"></td><td class="py-2.5 pr-4"><span :class="statusBadge(vm.status)" x-text="vm.status||'running'"></span></td><td class="py-2.5 pr-4 font-mono text-xs text-dark-muted" x-text="vm.guest_ip||'—'"></td><td class="py-2.5 font-mono text-xs text-dark-muted" x-text="(vm.mem_mib||vm.memory||'?')+' MiB'"></td></tr></template></tbody></table></div>
         </div>
         <div class="card" x-show="hostData">
           <h2 class="text-sm font-semibold text-white mb-3">Hôte · ouiheberg (82.41.137.33)</h2>
@@ -234,48 +206,13 @@
           <div class="flex items-center justify-between mb-4 flex-wrap gap-2">
             <h2 class="text-sm font-semibold text-white">Machines · <span x-text="vms.length"></span> VMs</h2>
             <div class="flex gap-2">
-              <button class="btn-ghost text-xs py-1.5" @click="loadVMs()">
-                <svg class="w-3.5 h-3.5" :class="{'spinner':loadingVMs}" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
-                Rafraîchir
-              </button>
+              <button class="btn-ghost text-xs py-1.5" @click="loadVMs()"><svg class="w-3.5 h-3.5" :class="{'spinner':loadingVMs}" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>Rafraîchir</button>
               <button class="btn-primary text-xs py-1.5" @click="showSpawnModal=true">+ Nouvelle VM</button>
             </div>
           </div>
-          <div x-show="vms.length===0&&!loadingVMs" class="text-center py-12">
-            <svg class="w-10 h-10 text-dark-muted mx-auto mb-3" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 3H5a2 2 0 00-2 2v4m6-6h10a2 2 0 012 2v4M9 3v18m0 0h10a2 2 0 002-2V9M9 21H5a2 2 0 01-2-2V9m0 0h18"/></svg>
-            <p class="text-dark-muted text-sm">Aucune machine active</p>
-            <button class="btn-primary mt-4 text-xs" @click="showSpawnModal=true">Lancer une première VM</button>
-          </div>
+          <div x-show="vms.length===0&&!loadingVMs" class="text-center py-12"><svg class="w-10 h-10 text-dark-muted mx-auto mb-3" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 3H5a2 2 0 00-2 2v4m6-6h10a2 2 0 012 2v4M9 3v18m0 0h10a2 2 0 002-2V9M9 21H5a2 2 0 01-2-2V9m0 0h18"/></svg><p class="text-dark-muted text-sm">Aucune machine active</p><button class="btn-primary mt-4 text-xs" @click="showSpawnModal=true">Lancer une première VM</button></div>
           <div x-show="loadingVMs" class="text-center py-8 text-dark-muted text-sm">Chargement…</div>
-          <div x-show="vms.length>0&&!loadingVMs" class="overflow-x-auto">
-            <table class="w-full text-sm" style="min-width:560px">
-              <thead><tr class="text-xs text-dark-muted border-b border-dark-border">
-                <th class="text-left pb-3 font-medium">ID</th>
-                <th class="text-left pb-3 font-medium">Statut</th>
-                <th class="text-left pb-3 font-medium">IP</th>
-                <th class="text-left pb-3 font-medium">RAM</th>
-                <th class="text-left pb-3 font-medium">vCPU</th>
-                <th class="text-left pb-3 font-medium">Slot</th>
-                <th class="pb-3"></th>
-              </tr></thead>
-              <tbody>
-                <template x-for="vm in vms" :key="vm.id">
-                  <tr class="trow">
-                    <td class="py-3 pr-4 font-mono text-xs">
-                      <span class="text-o3c-300" x-text="vm.id||vm.name"></span>
-                      <div class="text-dark-muted text-[10px] mt-0.5" x-text="'PID '+(vm.pid||'?')"></div>
-                    </td>
-                    <td class="py-3 pr-4"><span :class="statusBadge(vm.status)" x-text="vm.status||'running'"></span></td>
-                    <td class="py-3 pr-4 font-mono text-xs text-dark-muted" x-text="vm.guest_ip||'—'"></td>
-                    <td class="py-3 pr-4 font-mono text-xs text-white" x-text="(vm.mem_mib||vm.memory||'?')+' MiB'"></td>
-                    <td class="py-3 pr-4 font-mono text-xs text-white" x-text="vm.vcpu||vm.cpu||1"></td>
-                    <td class="py-3 pr-4 font-mono text-xs text-dark-muted" x-text="vm.slot??'—'"></td>
-                    <td class="py-3"><button class="btn-danger text-xs" @click="confirmKill(vm)">Arrêter</button></td>
-                  </tr>
-                </template>
-              </tbody>
-            </table>
-          </div>
+          <div x-show="vms.length>0&&!loadingVMs" class="overflow-x-auto"><table class="w-full text-sm" style="min-width:540px"><thead><tr class="text-xs text-dark-muted border-b border-dark-border"><th class="text-left pb-3 font-medium">ID</th><th class="text-left pb-3 font-medium">Statut</th><th class="text-left pb-3 font-medium">IP</th><th class="text-left pb-3 font-medium">RAM</th><th class="text-left pb-3 font-medium">vCPU</th><th class="text-left pb-3 font-medium">Slot</th><th class="pb-3"></th></tr></thead><tbody><template x-for="vm in vms" :key="vm.id"><tr class="trow"><td class="py-3 pr-4 font-mono text-xs"><span class="text-o3c-300" x-text="vm.id||vm.name"></span><div class="text-dark-muted text-[10px] mt-0.5" x-text="'PID '+(vm.pid||'?')"></div></td><td class="py-3 pr-4"><span :class="statusBadge(vm.status)" x-text="vm.status||'running'"></span></td><td class="py-3 pr-4 font-mono text-xs text-dark-muted" x-text="vm.guest_ip||'—'"></td><td class="py-3 pr-4 font-mono text-xs text-white" x-text="(vm.mem_mib||vm.memory||'?')+' MiB'"></td><td class="py-3 pr-4 font-mono text-xs text-white" x-text="vm.vcpu||vm.cpu||1"></td><td class="py-3 pr-4 font-mono text-xs text-dark-muted" x-text="vm.slot??'—'"></td><td class="py-3"><button class="btn-danger text-xs" @click="confirmKill(vm)">Arrêter</button></td></tr></template></tbody></table></div>
         </div>
       </div>
 
@@ -284,33 +221,12 @@
         <div class="card">
           <div class="flex items-center justify-between mb-4 flex-wrap gap-2">
             <h2 class="text-sm font-semibold text-white">Images OCI · <span x-text="images.length"></span> dépôts</h2>
-            <a href="https://forge.fly.ori3com.cloud" target="_blank" class="btn-ghost text-xs py-1.5">
-              Ouvrir Forgejo
-              <svg class="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
-            </a>
+            <a href="https://forge.fly.ori3com.cloud" target="_blank" class="btn-ghost text-xs py-1.5">Ouvrir Forgejo <svg class="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg></a>
           </div>
           <div x-show="loadingImages" class="text-center py-8 text-dark-muted text-sm">Chargement…</div>
           <div class="grid grid-cols-1 md:grid-cols-2 gap-3" x-show="!loadingImages">
-            <template x-for="img in images" :key="img.name">
-              <div class="bg-dark-panel border border-dark-border rounded-lg p-4 hover:border-o3c-400/50 transition-colors">
-                <div class="flex items-start justify-between gap-2">
-                  <div class="min-w-0">
-                    <div class="text-sm font-mono text-o3c-300 truncate" x-text="img.name"></div>
-                    <div class="text-xs text-dark-muted mt-1" x-text="(img.tags||[]).length+' tag(s)'"></div>
-                  </div>
-                  <button class="btn-primary text-xs py-1.5 flex-shrink-0" @click="deployFromImage(img)">Déployer</button>
-                </div>
-                <div class="flex flex-wrap gap-1 mt-2">
-                  <template x-for="tag in (img.tags||[]).slice(0,4)" :key="tag">
-                    <span class="badge-blue font-mono text-[10px]" x-text="tag"></span>
-                  </template>
-                  <span class="badge text-[10px]" style="background:#231c40;color:#727586" x-show="(img.tags||[]).length>4" x-text="'+'+(img.tags.length-4)"></span>
-                </div>
-              </div>
-            </template>
-            <div x-show="images.length===0" class="col-span-2 text-center py-10 text-dark-muted text-sm">
-              Aucune image — <code class="text-o3c-300">docker push forge.fly.ori3com.cloud/…</code>
-            </div>
+            <template x-for="img in images" :key="img.name"><div class="bg-dark-panel border border-dark-border rounded-lg p-4 hover:border-o3c-400/50 transition-colors"><div class="flex items-start justify-between gap-2"><div class="min-w-0"><div class="text-sm font-mono text-o3c-300 truncate" x-text="img.name"></div><div class="text-xs text-dark-muted mt-1" x-text="(img.tags||[]).length+' tag(s)'"></div></div><button class="btn-primary text-xs py-1.5 flex-shrink-0" @click="deployFromImage(img)">Déployer</button></div><div class="flex flex-wrap gap-1 mt-2"><template x-for="tag in (img.tags||[]).slice(0,4)" :key="tag"><span class="badge-blue font-mono text-[10px]" x-text="tag"></span></template><span class="badge text-[10px]" style="background:#231c40;color:#727586" x-show="(img.tags||[]).length>4" x-text="'+'+(img.tags.length-4)"></span></div></div></template>
+            <div x-show="images.length===0" class="col-span-2 text-center py-10 text-dark-muted text-sm">Aucune image — <code class="text-o3c-300">docker push forge.fly.ori3com.cloud/…</code></div>
           </div>
         </div>
       </div>
@@ -324,36 +240,179 @@
         </div>
       </div>
 
-      <!-- DEPLOY -->
+      <!-- APPS (Lancer une app) -->
+      <div x-show="page==='apps'">
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+
+          <!-- Form -->
+          <div class="space-y-5">
+            <div class="card">
+              <h2 class="text-sm font-semibold text-white mb-4">Identité de l'app</h2>
+              <div class="space-y-3">
+                <div>
+                  <label class="block text-xs text-dark-muted mb-1.5">Nom de l'app</label>
+                  <input class="inp" x-model="af.name" placeholder="mon-api" @input="af.name=af.name.toLowerCase().replace(/[^a-z0-9-]/g,'-')" />
+                  <p class="text-[11px] text-dark-muted mt-1" x-show="af.name">→ <span class="text-o3c-200" x-text="af.name+'.fly.ori3com.cloud'"></span></p>
+                </div>
+                <div>
+                  <label class="block text-xs text-dark-muted mb-1.5">Image OCI</label>
+                  <div class="flex gap-2 mb-2">
+                    <button class="tab-btn text-xs" :class="af.imgMode==='registry'?'on':''" @click="af.imgMode='registry'">Depuis Forgejo</button>
+                    <button class="tab-btn text-xs" :class="af.imgMode==='custom'?'on':''" @click="af.imgMode='custom'">URL personnalisée</button>
+                  </div>
+                  <select x-show="af.imgMode==='registry'" class="inp" x-model="af.image">
+                    <option value="">— sélectionner —</option>
+                    <template x-for="img in images" :key="img.name">
+                      <option :value="img.name" x-text="img.name"></option>
+                    </template>
+                  </select>
+                  <input x-show="af.imgMode==='custom'" class="inp" x-model="af.customImage" placeholder="registry.example.com/user/image:tag" />
+                </div>
+              </div>
+            </div>
+
+            <div class="card">
+              <h2 class="text-sm font-semibold text-white mb-4">Ressources</h2>
+              <div class="space-y-4">
+                <div>
+                  <label class="block text-xs text-dark-muted mb-2">RAM (MiB)</label>
+                  <div class="stepper"><button class="stp-btn" @click="af.mem=Math.max(128,af.mem-128)">−</button><input class="stp-inp" type="number" x-model.number="af.mem" min="128" max="8192" step="128"/><button class="stp-btn" @click="af.mem=Math.min(8192,af.mem+128)">+</button></div>
+                  <div class="flex gap-1.5 mt-2 flex-wrap"><template x-for="v in [128,256,512,1024,2048,4096]" :key="v"><button class="preset-btn" :class="af.mem===v?'on':''" @click="af.mem=v" x-text="v<1024?v+'M':(v/1024)+'G'"></button></template></div>
+                </div>
+                <div>
+                  <label class="block text-xs text-dark-muted mb-2">vCPU</label>
+                  <div class="flex items-center gap-3 flex-wrap">
+                    <div class="stepper"><button class="stp-btn" @click="af.cpu=Math.max(1,af.cpu-1)">−</button><input class="stp-inp" type="number" x-model.number="af.cpu" min="1" max="8" style="width:3.5rem"/><button class="stp-btn" @click="af.cpu=Math.min(8,af.cpu+1)">+</button></div>
+                    <div class="flex gap-1.5 flex-wrap"><template x-for="v in [1,2,4,8]" :key="v"><button class="preset-btn" :class="af.cpu===v?'on':''" @click="af.cpu=v" x-text="v+' vCPU'"></button></template></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="card">
+              <h2 class="text-sm font-semibold text-white mb-4">Storage persistant</h2>
+              <div class="space-y-2 mb-4">
+                <div class="radio-card" :class="af.storage==='none'?'on':''" @click="af.storage='none'">
+                  <div class="flex items-center gap-3">
+                    <div class="w-4 h-4 rounded-full border-2 flex-shrink-0 flex items-center justify-center" :class="af.storage==='none'?'border-o3c-400':'border-dark-muted'">
+                      <div x-show="af.storage==='none'" class="w-2 h-2 rounded-full bg-o3c-400"></div>
+                    </div>
+                    <div>
+                      <div class="text-sm text-white font-medium">Disque VM (éphémère)</div>
+                      <div class="text-xs text-dark-muted">Données perdues si la VM est arrêtée</div>
+                    </div>
+                  </div>
+                  <div x-show="af.storage==='none'" class="mt-3 pl-7">
+                    <label class="block text-xs text-dark-muted mb-2">Taille du disque (GiB)</label>
+                    <div class="flex items-center gap-3 flex-wrap">
+                      <div class="stepper"><button class="stp-btn" @click="af.disk=Math.max(1,af.disk-1)">−</button><input class="stp-inp" type="number" x-model.number="af.disk" min="1" max="50" style="width:3.5rem"/><button class="stp-btn" @click="af.disk=Math.min(50,af.disk+1)">+</button></div>
+                      <div class="flex gap-1.5 flex-wrap"><template x-for="v in [2,5,10,20]" :key="v"><button class="preset-btn" :class="af.disk===v?'on':''" @click="af.disk=v" x-text="v+' GiB'"></button></template></div>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="radio-card" :class="af.storage==='s3'?'on':''" @click="af.storage='s3'">
+                  <div class="flex items-center gap-3">
+                    <div class="w-4 h-4 rounded-full border-2 flex-shrink-0 flex items-center justify-center" :class="af.storage==='s3'?'border-o3c-400':'border-dark-muted'">
+                      <div x-show="af.storage==='s3'" class="w-2 h-2 rounded-full bg-o3c-400"></div>
+                    </div>
+                    <div>
+                      <div class="text-sm text-white font-medium">S3 Bucket (distant)</div>
+                      <div class="text-xs text-dark-muted">Credentials injectés comme variables d'env</div>
+                    </div>
+                  </div>
+                  <div x-show="af.storage==='s3'" class="mt-3 space-y-2 pl-7" @click.stop>
+                    <div><label class="block text-xs text-dark-muted mb-1">Endpoint S3</label><input class="inp" x-model="af.s3.endpoint" placeholder="https://fsn1.your-objectstorage.com" /></div>
+                    <div class="grid grid-cols-2 gap-2">
+                      <div><label class="block text-xs text-dark-muted mb-1">Bucket</label><input class="inp" x-model="af.s3.bucket" placeholder="mon-bucket" /></div>
+                      <div><label class="block text-xs text-dark-muted mb-1">Répertoire / Préfixe</label><input class="inp" x-model="af.s3.prefix" placeholder="data/mon-app/" /></div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2">
+                      <div><label class="block text-xs text-dark-muted mb-1">Access Key</label><input class="inp" x-model="af.s3.key" placeholder="AKIAXXXXXXXX" /></div>
+                      <div><label class="block text-xs text-dark-muted mb-1">Secret Key</label><input class="inp" type="password" x-model="af.s3.secret" placeholder="••••••••" /></div>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="radio-card opacity-60 cursor-not-allowed">
+                  <div class="flex items-center gap-3">
+                    <div class="w-4 h-4 rounded-full border-2 border-dark-muted flex-shrink-0"></div>
+                    <div>
+                      <div class="text-sm text-dark-muted font-medium">Volume local (hôte)</div>
+                      <div class="text-xs text-dark-muted">Bientôt — nécessite extension API hôte</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="flex items-center justify-between mb-3">
+                <h2 class="text-sm font-semibold text-white">Variables d'environnement</h2>
+                <button class="btn-ghost text-xs py-1" @click="addEnvVar()">+ Ajouter</button>
+              </div>
+              <div class="space-y-2">
+                <template x-for="(ev, i) in af.envVars" :key="i">
+                  <div class="flex gap-2">
+                    <input class="inp flex-1" x-model="ev.k" placeholder="CLE" style="font-family:monospace;font-size:.8rem" />
+                    <input class="inp flex-1" x-model="ev.v" placeholder="valeur" style="font-family:monospace;font-size:.8rem" />
+                    <button class="btn-danger text-xs px-2" @click="af.envVars.splice(i,1)">×</button>
+                  </div>
+                </template>
+                <div x-show="af.envVars.length===0" class="text-xs text-dark-muted text-center py-3">Aucune variable — cliquez "+ Ajouter"</div>
+              </div>
+            </div>
+
+            <div x-show="launchError" class="text-xs text-red-400 bg-red-900/20 rounded-lg p-3" x-text="launchError"></div>
+            <button class="btn-primary w-full justify-center py-3" @click="launchApp()" :disabled="!af.name||launchingApp">
+              <svg x-show="launchingApp" class="w-4 h-4 spinner" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+              <span x-text="launchingApp?'Lancement…':'Lancer l\'app'"></span>
+            </button>
+          </div>
+
+          <!-- Summary / config preview -->
+          <div class="space-y-4">
+            <div class="card sticky top-24">
+              <h2 class="text-sm font-semibold text-white mb-3">Récapitulatif</h2>
+              <dl class="space-y-2 text-sm">
+                <div class="flex justify-between"><dt class="text-dark-muted">Nom</dt><dd class="font-mono text-o3c-300" x-text="af.name||'—'"></dd></div>
+                <div class="flex justify-between"><dt class="text-dark-muted">Image</dt><dd class="font-mono text-xs text-white truncate max-w-[180px]" x-text="(af.imgMode==='registry'?af.image:af.customImage)||'—'"></dd></div>
+                <div class="flex justify-between"><dt class="text-dark-muted">RAM</dt><dd class="text-white" x-text="af.mem+' MiB'"></dd></div>
+                <div class="flex justify-between"><dt class="text-dark-muted">vCPU</dt><dd class="text-white" x-text="af.cpu"></dd></div>
+                <div class="flex justify-between"><dt class="text-dark-muted">Storage</dt><dd class="text-white" x-text="{'none':'Disque VM '+af.disk+' GiB','s3':'S3 — '+af.s3.bucket,'local':'Volume local'}[af.storage]||'—'"></dd></div>
+              </dl>
+
+              <!-- S3 env vars preview -->
+              <div x-show="af.storage==='s3' && (af.s3.bucket||af.s3.key)" class="mt-4 pt-4 border-t border-dark-border">
+                <div class="text-xs text-dark-muted mb-2">Variables injectées</div>
+                <pre class="text-[10px] font-mono text-o3c-200 bg-dark-base rounded p-2 overflow-x-auto leading-5" x-text="s3EnvText()"></pre>
+              </div>
+
+              <!-- Custom env vars preview -->
+              <div x-show="af.envVars.filter(e=>e.k).length>0" class="mt-4 pt-4 border-t border-dark-border">
+                <div class="text-xs text-dark-muted mb-2">Env vars supplémentaires</div>
+                <pre class="text-[10px] font-mono text-emerald-300 bg-dark-base rounded p-2 overflow-x-auto leading-5" x-text="af.envVars.filter(e=>e.k).map(e=>e.k+'='+e.v).join('\n')"></pre>
+              </div>
+
+              <div x-show="launchResult" class="mt-4 p-3 bg-emerald-900/20 border border-emerald-700/40 rounded-lg text-xs text-emerald-300">
+                VM lancée : <span class="font-mono" x-text="launchResult?.guest_ip"></span> (slot <span x-text="launchResult?.slot"></span>)
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+      <!-- BUILD & DEPLOY -->
       <div x-show="page==='deploy'">
         <div class="card max-w-lg">
-          <h2 class="text-sm font-semibold text-white mb-4">Déclencher un déploiement</h2>
+          <h2 class="text-sm font-semibold text-white mb-4">Build & déploiement</h2>
           <div class="space-y-4">
-            <div x-show="ghUser">
-              <label class="block text-xs text-dark-muted mb-1.5">Dépôt GitHub</label>
-              <select class="inp" x-model="deploy.repo" @change="deploy.project=deploy.repo.split('/').pop().replace('.git','')">
-                <option value="">— sélectionner un dépôt —</option>
-                <template x-for="r in ghRepos.slice(0,80)" :key="r.id">
-                  <option :value="r.clone_url" x-text="r.full_name"></option>
-                </template>
-              </select>
-            </div>
-            <div x-show="!ghUser" class="bg-dark-panel rounded-lg p-3 flex items-center gap-3">
-              <svg class="w-5 h-5 text-dark-muted flex-shrink-0" fill="currentColor" viewBox="0 0 24 24"><path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0024 12c0-6.63-5.37-12-12-12z"/></svg>
-              <span class="text-xs text-dark-muted flex-1">Connectez GitHub pour sélectionner un dépôt</span>
-              <button class="btn-primary text-xs py-1.5" @click="go('github')">Connecter</button>
-            </div>
-            <div>
-              <label class="block text-xs text-dark-muted mb-1.5">Projet (nom de l'image)</label>
-              <input class="inp" x-model="deploy.project" placeholder="mon-app" />
-            </div>
-            <div>
-              <label class="block text-xs text-dark-muted mb-1.5">Branche</label>
-              <input class="inp" x-model="deploy.branch" placeholder="main" />
-            </div>
-            <button class="btn-primary w-full justify-center" @click="triggerDeploy()" :disabled="!deploy.project||deploying">
-              <span x-text="deploying?'Déploiement…':'Lancer le build & déploiement'"></span>
-            </button>
+            <div x-show="ghUser"><label class="block text-xs text-dark-muted mb-1.5">Dépôt GitHub</label><select class="inp" x-model="deploy.repo" @change="deploy.project=deploy.repo.split('/').pop().replace('.git','')"><option value="">— sélectionner —</option><template x-for="r in ghRepos.slice(0,80)" :key="r.id"><option :value="r.clone_url" x-text="r.full_name"></option></template></select></div>
+            <div x-show="!ghUser" class="bg-dark-panel rounded-lg p-3 flex items-center gap-3"><svg class="w-5 h-5 text-dark-muted flex-shrink-0" fill="currentColor" viewBox="0 0 24 24"><path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0024 12c0-6.63-5.37-12-12-12z"/></svg><span class="text-xs text-dark-muted flex-1">Connectez GitHub pour sélectionner un dépôt</span><button class="btn-primary text-xs py-1.5" @click="go('github')">Connecter</button></div>
+            <div><label class="block text-xs text-dark-muted mb-1.5">Projet</label><input class="inp" x-model="deploy.project" placeholder="mon-app" /></div>
+            <div><label class="block text-xs text-dark-muted mb-1.5">Branche</label><input class="inp" x-model="deploy.branch" placeholder="main" /></div>
+            <button class="btn-primary w-full justify-center" @click="triggerDeploy()" :disabled="!deploy.project||deploying"><span x-text="deploying?'Déploiement…':'Lancer le build & déploiement'"></span></button>
             <div x-show="deployResult" class="text-xs font-mono bg-dark-panel rounded p-3 text-o3c-300" x-text="deployResult"></div>
             <div x-show="deployError" class="text-xs text-red-400 bg-red-900/20 rounded p-3" x-text="deployError"></div>
           </div>
@@ -362,227 +421,141 @@
 
       <!-- GITHUB -->
       <div x-show="page==='github'">
-        <div x-show="!ghUser" class="max-w-md">
-          <div class="card">
-            <div class="flex items-center gap-3 mb-4">
-              <svg class="w-8 h-8 text-white flex-shrink-0" fill="currentColor" viewBox="0 0 24 24"><path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0024 12c0-6.63-5.37-12-12-12z"/></svg>
-              <div>
-                <h2 class="text-sm font-semibold text-white">Connecter GitHub</h2>
-                <p class="text-xs text-dark-muted mt-0.5">Accédez à vos dépôts pour déployer</p>
-              </div>
-            </div>
+        <div x-show="!ghUser" class="max-w-md"><div class="card"><div class="flex items-center gap-3 mb-4"><svg class="w-8 h-8 text-white flex-shrink-0" fill="currentColor" viewBox="0 0 24 24"><path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0024 12c0-6.63-5.37-12-12-12z"/></svg><div><h2 class="text-sm font-semibold text-white">Connecter GitHub</h2><p class="text-xs text-dark-muted mt-0.5">Personal Access Token (scope : repo)</p></div></div><div class="space-y-3"><input class="inp" type="password" x-model="ghTokenInput" placeholder="ghp_xxxxxxxxxxxx" @keydown.enter="connectGitHub(false)" /><div x-show="ghError" class="text-xs text-red-400 bg-red-900/20 rounded p-2" x-text="ghError"></div><button class="btn-primary w-full justify-center" @click="connectGitHub(false)" :disabled="!ghTokenInput||ghLoading"><span x-text="ghLoading?'Connexion…':'Connecter'"></span></button></div></div></div>
+        <div x-show="ghUser">
+          <div class="flex items-center justify-between mb-4 flex-wrap gap-3"><div class="flex items-center gap-3"><img :src="ghUser?.avatar_url" class="w-10 h-10 rounded-full border border-dark-border flex-shrink-0" /><div><div class="text-sm font-semibold text-white" x-text="ghUser?.name||ghUser?.login"></div><div class="text-xs text-dark-muted" x-text="'@'+(ghUser?.login||'')"></div></div></div><button class="btn-ghost text-xs py-1.5" @click="disconnectGitHub()">Déconnecter</button></div>
+          <input class="inp mb-3" x-model="ghFilter" placeholder="Filtrer les dépôts…" />
+          <div x-show="ghLoadingRepos" class="text-center py-8 text-dark-muted text-sm">Chargement…</div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3" x-show="!ghLoadingRepos"><template x-for="r in filteredRepos()" :key="r.id"><div class="bg-dark-panel border border-dark-border rounded-lg p-3 cursor-pointer transition-colors hover:border-o3c-400/60" :class="ghSel?.id===r.id?'border-o3c-400':''" @click="ghSel=r"><div class="flex items-start justify-between gap-2"><div class="min-w-0"><div class="text-sm font-medium text-white truncate" x-text="r.name"></div><div class="text-xs text-dark-muted truncate mt-0.5" x-text="r.description||r.full_name"></div></div><span class="badge-blue text-[10px] flex-shrink-0" x-text="r.language||'code'"></span></div><div class="flex items-center gap-3 mt-2 text-[11px] text-dark-muted flex-wrap"><span>⭐ <span x-text="r.stargazers_count"></span></span><span x-text="r.visibility==='private'?'🔒 privé':'🌐 public'"></span><span x-text="fmt(r.pushed_at)"></span></div></div></template><div x-show="filteredRepos().length===0&&!ghLoadingRepos" class="col-span-2 text-center py-8 text-dark-muted text-sm">Aucun dépôt</div></div>
+          <div x-show="ghSel" class="mt-4 p-4 bg-o3c-800/30 border border-o3c-700/40 rounded-xl flex items-center justify-between flex-wrap gap-3"><div><div class="text-sm font-medium text-white" x-text="ghSel?.full_name"></div><div class="text-xs text-dark-muted mt-0.5">Prêt à déployer</div></div><button class="btn-primary text-xs" @click="deployGitHubRepo()">Déployer → microVM</button></div>
+        </div>
+      </div>
+
+      <!-- MIGRATION -->
+      <div x-show="page==='migrate'">
+
+        <!-- Provider tabs -->
+        <div class="flex gap-2 mb-5 flex-wrap">
+          <button class="tab-btn" :class="migrTab==='flyio'?'on':''" @click="migrTab='flyio'">
+            <svg class="w-3.5 h-3.5 inline mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"/></svg>
+            Fly.io
+          </button>
+          <button class="tab-btn" :class="migrTab==='koyeb'?'on':''" @click="migrTab='koyeb'">
+            <svg class="w-3.5 h-3.5 inline mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 12h14M12 5l7 7-7 7"/></svg>
+            Koyeb
+          </button>
+          <button class="tab-btn" :class="migrTab==='custom'?'on':''" @click="migrTab='custom'">
+            <svg class="w-3.5 h-3.5 inline mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+            Personnalisé
+          </button>
+        </div>
+
+        <!-- FLY.IO tab -->
+        <div x-show="migrTab==='flyio'">
+          <div x-show="flyApps.length===0" class="card max-w-2xl mb-4">
+            <h3 class="text-sm font-semibold text-white mb-1">Fly.io → o3c</h3>
+            <p class="text-xs text-dark-muted mb-4">Obtenez votre token : <code class="text-o3c-300 select-all">fly auth token</code></p>
             <div class="space-y-3">
-              <div>
-                <label class="block text-xs text-dark-muted mb-1.5">Personal Access Token (PAT)</label>
-                <input class="inp" type="password" x-model="ghTokenInput" placeholder="ghp_xxxxxxxxxxxx" @keydown.enter="connectGitHub(false)" />
-                <p class="text-[11px] text-dark-muted mt-1.5">Créez sur <span class="text-o3c-200">GitHub → Settings → Developer settings → Personal access tokens</span> (scope : <code class="text-o3c-200">repo</code>)</p>
-              </div>
-              <div x-show="ghError" class="text-xs text-red-400 bg-red-900/20 rounded p-2" x-text="ghError"></div>
-              <button class="btn-primary w-full justify-center" @click="connectGitHub(false)" :disabled="!ghTokenInput||ghLoading">
-                <span x-text="ghLoading?'Connexion…':'Connecter'"></span>
+              <input class="inp" type="password" x-model="flyToken" placeholder="FlyV1 xxxxxxxx…" @keydown.enter="loadFlyMachines()" />
+              <div x-show="flyError" class="text-xs text-red-400 bg-red-900/20 rounded p-2" x-text="flyError"></div>
+              <button class="btn-primary w-full justify-center" @click="loadFlyMachines()" :disabled="!flyToken||flyLoading">
+                <svg x-show="flyLoading" class="w-4 h-4 spinner" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+                <span x-text="flyLoading?'Chargement…':'Charger les apps Fly.io'"></span>
               </button>
             </div>
           </div>
+          <div x-show="flyApps.length>0">
+            <div class="flex items-center justify-between mb-4 flex-wrap gap-2"><h3 class="text-sm font-semibold text-white">Apps Fly.io · <span x-text="flyApps.length"></span></h3><button class="btn-ghost text-xs py-1.5" @click="flyApps=[];flyToken='';flyError=''">Réinitialiser</button></div>
+            <div class="space-y-3"><template x-for="app in flyApps" :key="app.name"><div class="card"><div class="flex items-start justify-between gap-3 mb-3 flex-wrap"><div class="min-w-0"><div class="flex items-center gap-2 flex-wrap"><span class="text-sm font-mono font-semibold text-o3c-300" x-text="app.name"></span><span :class="app.status==='running'?'badge-green':'badge-yellow'" x-text="app.status||'unknown'"></span><span x-show="app.name==='o3c-mehdibaehr-attraction'" class="badge-blue">S3 ori-mehdibaehr</span></div><div class="text-xs text-dark-muted mt-1" x-text="(app.machines||[]).length+' machine(s)'"></div></div></div><div x-show="!app.machines||app.machines.length===0" class="text-xs text-dark-muted text-center py-3 bg-dark-base rounded-lg">Aucune machine active</div><template x-for="m in (app.machines||[])" :key="m.id"><div class="bg-dark-base rounded-lg p-3 mb-2 border border-dark-border/50"><div class="flex items-center justify-between flex-wrap gap-2"><div class="min-w-0"><div class="text-xs font-mono text-white truncate" x-text="m.id"></div><div class="flex items-center gap-2 mt-1 flex-wrap text-[11px] text-dark-muted"><span x-text="m.region||'cdg'"></span><span x-text="(m.config?.guest?.memory_mb||256)+' MiB'"></span><span x-text="(m.config?.guest?.cpus||1)+' vCPU'"></span><span class="font-mono truncate max-w-[180px] hidden sm:block" x-text="m.config?.image||'—'"></span></div></div><button class="btn-primary text-xs py-1.5 flex-shrink-0" @click="migrateToVM(app,m)">Migrer ici →</button></div></div></template><div x-show="app.name==='o3c-mehdibaehr-attraction'" class="mt-2 p-2.5 rounded-lg bg-o3c-800/30 border border-o3c-700/30"><p class="text-xs text-o3c-200"><strong>Storage S3 :</strong> <code>ori-mehdibaehr</code> (Hetzner FSN1) reste intact — aucune migration de données.</p></div></div></template></div>
+          </div>
         </div>
 
-        <div x-show="ghUser">
-          <div class="flex items-center justify-between mb-4 flex-wrap gap-3">
-            <div class="flex items-center gap-3">
-              <img :src="ghUser?.avatar_url" class="w-10 h-10 rounded-full border border-dark-border flex-shrink-0" />
-              <div>
-                <div class="text-sm font-semibold text-white" x-text="ghUser?.name||ghUser?.login"></div>
-                <div class="text-xs text-dark-muted" x-text="'@'+(ghUser?.login||'')"></div>
-              </div>
+        <!-- KOYEB tab -->
+        <div x-show="migrTab==='koyeb'">
+          <div x-show="koyebApps.length===0" class="card max-w-2xl mb-4">
+            <h3 class="text-sm font-semibold text-white mb-1">Koyeb → o3c</h3>
+            <p class="text-xs text-dark-muted mb-4">Trouvez votre API key dans <span class="text-o3c-200">Koyeb Console → Account → API</span></p>
+            <div class="space-y-3">
+              <input class="inp" type="password" x-model="koyebToken" placeholder="Koyeb API key…" @keydown.enter="loadKoyeb()" />
+              <div x-show="koyebError" class="text-xs text-red-400 bg-red-900/20 rounded p-2" x-text="koyebError"></div>
+              <button class="btn-primary w-full justify-center" @click="loadKoyeb()" :disabled="!koyebToken||koyebLoading">
+                <svg x-show="koyebLoading" class="w-4 h-4 spinner" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+                <span x-text="koyebLoading?'Chargement…':'Charger les apps Koyeb'"></span>
+              </button>
             </div>
-            <button class="btn-ghost text-xs py-1.5" @click="disconnectGitHub()">Déconnecter</button>
           </div>
-          <div class="mb-3">
-            <input class="inp" x-model="ghFilter" placeholder="Filtrer les dépôts…" />
+          <div x-show="koyebApps.length>0">
+            <div class="flex items-center justify-between mb-4 flex-wrap gap-2"><h3 class="text-sm font-semibold text-white">Apps Koyeb · <span x-text="koyebApps.length"></span></h3><button class="btn-ghost text-xs py-1.5" @click="koyebApps=[];koyebToken=''">Réinitialiser</button></div>
+            <div class="space-y-3"><template x-for="app in koyebApps" :key="app.id"><div class="card"><div class="flex items-start justify-between gap-3 mb-3 flex-wrap"><div class="min-w-0"><div class="flex items-center gap-2 flex-wrap"><span class="text-sm font-mono font-semibold text-o3c-300" x-text="app.name"></span><span :class="app.status==='HEALTHY'?'badge-green':'badge-yellow'" x-text="app.status||'unknown'"></span></div><div class="text-xs text-dark-muted mt-1" x-text="(app.services||[]).length+' service(s)'"></div></div></div><div x-show="!app.services||app.services.length===0" class="text-xs text-dark-muted text-center py-3 bg-dark-base rounded-lg">Aucun service</div><template x-for="s in (app.services||[])" :key="s.id"><div class="bg-dark-base rounded-lg p-3 mb-2 border border-dark-border/50"><div class="flex items-center justify-between flex-wrap gap-2"><div class="min-w-0"><div class="text-xs font-medium text-white" x-text="s.name||s.id"></div><div class="flex items-center gap-2 mt-1 flex-wrap text-[11px] text-dark-muted"><span x-text="s.type||'web'"></span><span x-text="s.git?.branch||s.docker?.image||'—'"></span></div></div><button class="btn-primary text-xs py-1.5 flex-shrink-0" @click="migrateKoyeb(app,s)">Migrer →</button></div></div></template></div></template></div>
           </div>
-          <div x-show="ghLoadingRepos" class="text-center py-8 text-dark-muted text-sm">Chargement des dépôts…</div>
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3" x-show="!ghLoadingRepos">
-            <template x-for="r in filteredRepos()" :key="r.id">
-              <div class="bg-dark-panel border border-dark-border rounded-lg p-3 cursor-pointer transition-colors hover:border-o3c-400/60"
-                :class="ghSel?.id===r.id?'border-o3c-400':''"
-                @click="ghSel=r">
-                <div class="flex items-start justify-between gap-2">
-                  <div class="min-w-0">
-                    <div class="text-sm font-medium text-white truncate" x-text="r.name"></div>
-                    <div class="text-xs text-dark-muted truncate mt-0.5" x-text="r.description||r.full_name"></div>
-                  </div>
-                  <span class="badge-blue text-[10px] flex-shrink-0" x-text="r.language||'code'"></span>
-                </div>
-                <div class="flex items-center gap-3 mt-2 text-[11px] text-dark-muted flex-wrap">
-                  <span>⭐ <span x-text="r.stargazers_count"></span></span>
-                  <span x-text="r.visibility==='private'?'🔒 privé':'🌐 public'"></span>
-                  <span x-text="fmt(r.pushed_at)"></span>
-                </div>
+        </div>
+
+        <!-- CUSTOM tab -->
+        <div x-show="migrTab==='custom'">
+          <div class="card max-w-2xl mb-4">
+            <h3 class="text-sm font-semibold text-white mb-1">Fournisseur personnalisé</h3>
+            <p class="text-xs text-dark-muted mb-4">Renseignez l'URL de base de l'API REST et les credentials. La réponse brute sera affichée pour identification manuelle.</p>
+            <div class="space-y-3">
+              <div><label class="block text-xs text-dark-muted mb-1.5">URL de base</label><input class="inp" x-model="custProv.baseUrl" placeholder="https://api.example.com" /></div>
+              <div class="grid grid-cols-2 gap-3">
+                <div><label class="block text-xs text-dark-muted mb-1.5">Nom du header auth</label><input class="inp" x-model="custProv.authHeader" placeholder="Authorization" /></div>
+                <div><label class="block text-xs text-dark-muted mb-1.5">Valeur</label><input class="inp" type="password" x-model="custProv.authValue" placeholder="Bearer eyJhb…" /></div>
               </div>
-            </template>
-            <div x-show="filteredRepos().length===0&&!ghLoadingRepos" class="col-span-2 text-center py-8 text-dark-muted text-sm">Aucun dépôt trouvé</div>
-          </div>
-          <div x-show="ghSel" class="mt-4 p-4 bg-o3c-800/30 border border-o3c-700/40 rounded-xl flex items-center justify-between flex-wrap gap-3">
-            <div>
-              <div class="text-sm font-medium text-white" x-text="ghSel?.full_name"></div>
-              <div class="text-xs text-dark-muted mt-0.5">Prêt à déployer</div>
+              <div><label class="block text-xs text-dark-muted mb-1.5">Chemin de liste des apps</label><input class="inp" x-model="custProv.appsPath" placeholder="/v1/apps" /></div>
+              <div x-show="custError" class="text-xs text-red-400 bg-red-900/20 rounded p-2" x-text="custError"></div>
+              <button class="btn-primary w-full justify-center" @click="loadCustom()" :disabled="!custProv.baseUrl||!custProv.authValue||custLoading">
+                <svg x-show="custLoading" class="w-4 h-4 spinner" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+                <span x-text="custLoading?'Requête…':'Interroger l\'API'"></span>
+              </button>
             </div>
-            <button class="btn-primary text-xs" @click="deployGitHubRepo()">Déployer → microVM</button>
           </div>
-        </div>
-      </div>
-
-      <!-- IMPORT FLY.IO -->
-      <div x-show="page==='import'">
-        <div x-show="flyApps.length===0" class="card max-w-2xl mb-4">
-          <h2 class="text-sm font-semibold text-white mb-1">Import depuis Fly.io</h2>
-          <p class="text-xs text-dark-muted mb-4">Obtenez votre token avec : <code class="text-o3c-300 select-all">fly auth token</code></p>
-          <div class="space-y-3">
-            <div>
-              <label class="block text-xs text-dark-muted mb-1.5">Fly.io Auth Token</label>
-              <input class="inp" type="password" x-model="flyToken" placeholder="FlyV1 xxxxxxxx…" @keydown.enter="loadFlyMachines()" />
+          <div x-show="custResult" class="card">
+            <div class="flex items-center justify-between mb-3">
+              <h3 class="text-sm font-semibold text-white">Réponse brute</h3>
+              <span class="text-xs text-dark-muted" x-text="custProv.baseUrl+custProv.appsPath"></span>
             </div>
-            <div x-show="flyError" class="text-xs text-red-400 bg-red-900/20 rounded p-2" x-text="flyError"></div>
-            <button class="btn-primary w-full justify-center" @click="loadFlyMachines()" :disabled="!flyToken||flyLoading">
-              <svg x-show="flyLoading" class="w-4 h-4 spinner" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
-              <span x-text="flyLoading?'Chargement…':'Charger les machines Fly.io'"></span>
-            </button>
+            <pre class="text-xs font-mono text-o3c-200 bg-dark-base rounded-lg p-3 overflow-x-auto max-h-96 overflow-y-auto" x-text="JSON.stringify(custResult?.raw, null, 2)"></pre>
           </div>
         </div>
 
-        <div x-show="flyApps.length>0">
-          <div class="flex items-center justify-between mb-4 flex-wrap gap-2">
-            <h2 class="text-sm font-semibold text-white">Apps Fly.io · <span x-text="flyApps.length"></span></h2>
-            <button class="btn-ghost text-xs py-1.5" @click="flyApps=[];flyToken='';flyError=''">Réinitialiser</button>
-          </div>
-          <div class="space-y-3">
-            <template x-for="app in flyApps" :key="app.name">
-              <div class="card">
-                <div class="flex items-start justify-between gap-3 mb-3 flex-wrap">
-                  <div class="min-w-0">
-                    <div class="flex items-center gap-2 flex-wrap">
-                      <span class="text-sm font-mono font-semibold text-o3c-300" x-text="app.name"></span>
-                      <span :class="app.status==='running'?'badge-green':'badge-yellow'" x-text="app.status||'unknown'"></span>
-                      <span x-show="app.name==='o3c-mehdibaehr-attraction'" class="badge-blue">S3 ori-mehdibaehr</span>
-                    </div>
-                    <div class="text-xs text-dark-muted mt-1" x-text="(app.machines||[]).length+' machine(s)'"></div>
-                  </div>
-                </div>
-
-                <div x-show="!app.machines||app.machines.length===0" class="text-xs text-dark-muted text-center py-3 bg-dark-base rounded-lg">Aucune machine active</div>
-
-                <template x-for="m in (app.machines||[])" :key="m.id">
-                  <div class="bg-dark-base rounded-lg p-3 mb-2 border border-dark-border/50">
-                    <div class="flex items-center justify-between flex-wrap gap-2">
-                      <div class="min-w-0">
-                        <div class="text-xs font-mono text-white truncate" x-text="m.id"></div>
-                        <div class="flex items-center gap-2 mt-1 flex-wrap text-[11px] text-dark-muted">
-                          <span x-text="m.region||'cdg'"></span>
-                          <span x-text="(m.config?.guest?.memory_mb||256)+' MiB'"></span>
-                          <span x-text="(m.config?.guest?.cpus||1)+' vCPU'"></span>
-                          <span class="font-mono truncate max-w-[180px] hidden sm:block" x-text="m.config?.image||'—'"></span>
-                        </div>
-                      </div>
-                      <button class="btn-primary text-xs py-1.5 flex-shrink-0" @click="migrateToVM(app,m)">Migrer ici →</button>
-                    </div>
-                  </div>
-                </template>
-
-                <div x-show="app.name==='o3c-mehdibaehr-attraction'" class="mt-2 p-2.5 rounded-lg bg-o3c-800/30 border border-o3c-700/30">
-                  <p class="text-xs text-o3c-200"><strong>Storage S3 :</strong> Les vidéos restent sur <code>ori-mehdibaehr</code> (Hetzner FSN1) — aucune migration de données. Seule la microVM est créée ici.</p>
-                </div>
-              </div>
-            </template>
-          </div>
-        </div>
-      </div>
+      </div><!-- /migrate -->
 
     </main>
   </div>
 </div>
 
-<!-- Spawn Modal -->
+<!-- Spawn VM Modal -->
 <div class="modal-overlay" x-show="showSpawnModal" x-cloak @click.self="showSpawnModal=false">
   <div class="modal">
     <div class="flex items-center justify-between mb-5">
       <h3 class="text-base font-semibold text-white">Lancer une microVM</h3>
-      <button @click="showSpawnModal=false" class="text-dark-muted hover:text-white">
-        <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
-      </button>
+      <button @click="showSpawnModal=false" class="text-dark-muted hover:text-white"><svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg></button>
     </div>
     <div class="space-y-4">
-
-      <div>
-        <label class="block text-xs text-dark-muted mb-1.5">Nom</label>
-        <input class="inp" x-model="spawn.name" placeholder="ma-vm-01" />
-      </div>
-
-      <!-- RAM stepper -->
+      <div><label class="block text-xs text-dark-muted mb-1.5">Nom</label><input class="inp" x-model="spawn.name" placeholder="ma-vm-01" /></div>
       <div>
         <label class="block text-xs text-dark-muted mb-2">RAM (MiB)</label>
-        <div class="stepper">
-          <button class="stp-btn" @click="spawn.mem=Math.max(128,spawn.mem-128)">−</button>
-          <input class="stp-inp" type="number" x-model.number="spawn.mem" min="128" max="8192" step="128" />
-          <button class="stp-btn" @click="spawn.mem=Math.min(8192,spawn.mem+128)">+</button>
-        </div>
-        <div class="flex gap-1.5 mt-2 flex-wrap">
-          <template x-for="v in [128,256,512,1024,2048,4096]" :key="v">
-            <button class="preset-btn" :class="spawn.mem===v?'on':''" @click="spawn.mem=v"
-              x-text="v<1024?v+'M':(v/1024)+'G'"></button>
-          </template>
-        </div>
+        <div class="stepper"><button class="stp-btn" @click="spawn.mem=Math.max(128,spawn.mem-128)">−</button><input class="stp-inp" type="number" x-model.number="spawn.mem" min="128" max="8192" step="128"/><button class="stp-btn" @click="spawn.mem=Math.min(8192,spawn.mem+128)">+</button></div>
+        <div class="flex gap-1.5 mt-2 flex-wrap"><template x-for="v in [128,256,512,1024,2048,4096]" :key="v"><button class="preset-btn" :class="spawn.mem===v?'on':''" @click="spawn.mem=v" x-text="v<1024?v+'M':(v/1024)+'G'"></button></template></div>
       </div>
-
-      <!-- CPU stepper -->
       <div>
         <label class="block text-xs text-dark-muted mb-2">vCPU</label>
         <div class="flex items-center gap-3 flex-wrap">
-          <div class="stepper">
-            <button class="stp-btn" @click="spawn.cpu=Math.max(1,spawn.cpu-1)">−</button>
-            <input class="stp-inp" type="number" x-model.number="spawn.cpu" min="1" max="8" style="width:3.5rem" />
-            <button class="stp-btn" @click="spawn.cpu=Math.min(8,spawn.cpu+1)">+</button>
-          </div>
-          <div class="flex gap-1.5 flex-wrap">
-            <template x-for="v in [1,2,4,8]" :key="v">
-              <button class="preset-btn" :class="spawn.cpu===v?'on':''" @click="spawn.cpu=v" x-text="v+' vCPU'"></button>
-            </template>
-          </div>
+          <div class="stepper"><button class="stp-btn" @click="spawn.cpu=Math.max(1,spawn.cpu-1)">−</button><input class="stp-inp" type="number" x-model.number="spawn.cpu" min="1" max="8" style="width:3.5rem"/><button class="stp-btn" @click="spawn.cpu=Math.min(8,spawn.cpu+1)">+</button></div>
+          <div class="flex gap-1.5"><template x-for="v in [1,2,4,8]" :key="v"><button class="preset-btn" :class="spawn.cpu===v?'on':''" @click="spawn.cpu=v" x-text="v+' vCPU'"></button></template></div>
         </div>
       </div>
-
-      <!-- Disk stepper -->
       <div>
         <label class="block text-xs text-dark-muted mb-2">Disque (GiB)</label>
         <div class="flex items-center gap-3 flex-wrap">
-          <div class="stepper">
-            <button class="stp-btn" @click="spawn.disk=Math.max(1,spawn.disk-1)">−</button>
-            <input class="stp-inp" type="number" x-model.number="spawn.disk" min="1" max="50" style="width:3.5rem" />
-            <button class="stp-btn" @click="spawn.disk=Math.min(50,spawn.disk+1)">+</button>
-          </div>
-          <div class="flex gap-1.5 flex-wrap">
-            <template x-for="v in [2,5,10,20,50]" :key="v">
-              <button class="preset-btn" :class="spawn.disk===v?'on':''" @click="spawn.disk=v" x-text="v+' GiB'"></button>
-            </template>
-          </div>
+          <div class="stepper"><button class="stp-btn" @click="spawn.disk=Math.max(1,spawn.disk-1)">−</button><input class="stp-inp" type="number" x-model.number="spawn.disk" min="1" max="50" style="width:3.5rem"/><button class="stp-btn" @click="spawn.disk=Math.min(50,spawn.disk+1)">+</button></div>
+          <div class="flex gap-1.5"><template x-for="v in [2,5,10,20]" :key="v"><button class="preset-btn" :class="spawn.disk===v?'on':''" @click="spawn.disk=v" x-text="v+' GiB'"></button></template></div>
         </div>
       </div>
-
-      <div>
-        <label class="block text-xs text-dark-muted mb-1.5">Image de base</label>
-        <select class="inp" x-model="spawn.base">
-          <option value="">— ubuntu-24.04 par défaut —</option>
-          <option value="/opt/firecracker/builder-base.ext4">builder-base (5 GiB)</option>
-          <template x-for="img in images.slice(0,10)" :key="img.name">
-            <option :value="'/opt/firecracker/rootfs/'+img.name.split('/').pop()+'/latest.ext4'" x-text="img.name"></option>
-          </template>
-        </select>
-      </div>
-
+      <div><label class="block text-xs text-dark-muted mb-1.5">Image de base</label><select class="inp" x-model="spawn.base"><option value="">— ubuntu-24.04 par défaut —</option><option value="/opt/firecracker/builder-base.ext4">builder-base (5 GiB)</option><template x-for="img in images.slice(0,10)" :key="img.name"><option :value="'/opt/firecracker/rootfs/'+img.name.split('/').pop()+'/latest.ext4'" x-text="img.name"></option></template></select></div>
       <div x-show="spawn.migrateNote" class="text-xs bg-o3c-800/30 border border-o3c-700/30 rounded-lg p-2.5 text-o3c-200" x-text="spawn.migrateNote"></div>
       <div x-show="spawnError" class="text-xs text-red-400 bg-red-900/20 rounded p-2" x-text="spawnError"></div>
-
-      <button class="btn-primary w-full justify-center" @click="spawnVM()" :disabled="!spawn.name||spawning">
-        <span x-text="spawning?'Démarrage…':'Lancer la VM'"></span>
-      </button>
+      <button class="btn-primary w-full justify-center" @click="spawnVM()" :disabled="!spawn.name||spawning"><span x-text="spawning?'Démarrage…':'Lancer la VM'"></span></button>
     </div>
   </div>
 </div>
@@ -592,10 +565,7 @@
   <div class="modal" style="max-width:22rem">
     <h3 class="text-base font-semibold text-white mb-2">Arrêter la machine</h3>
     <p class="text-sm text-dark-muted mb-5">Arrêter <span class="text-white font-mono" x-text="killTarget?.id"></span> ?</p>
-    <div class="flex gap-3">
-      <button class="btn-ghost flex-1 justify-center" @click="killTarget=null">Annuler</button>
-      <button class="flex-1 btn-danger justify-center text-sm py-2" @click="killVM(killTarget)">Arrêter</button>
-    </div>
+    <div class="flex gap-3"><button class="btn-ghost flex-1 justify-center" @click="killTarget=null">Annuler</button><button class="flex-1 btn-danger justify-center text-sm py-2" @click="killVM(killTarget)">Arrêter</button></div>
   </div>
 </div>
 
@@ -611,13 +581,31 @@ function app(){return{
   killTarget:null,
   deploy:{project:'',branch:'main',repo:''},
   deploying:false, deployResult:'', deployError:'',
+
+  // GitHub
   ghTokenInput:'', ghToken:'', ghUser:null, ghRepos:[],
   ghFilter:'', ghLoadingRepos:false, ghLoading:false, ghError:'', ghSel:null,
+
+  // Apps form
+  af:{
+    name:'', imgMode:'registry', image:'', customImage:'',
+    mem:256, cpu:1, disk:2, storage:'none',
+    s3:{endpoint:'https://fsn1.your-objectstorage.com',bucket:'',prefix:'',key:'',secret:''},
+    envVars:[]
+  },
+  launchingApp:false, launchError:'', launchResult:null,
+
+  // Migration
+  migrTab:'flyio',
   flyToken:'', flyApps:[], flyLoading:false, flyError:'',
+  koyebToken:'', koyebApps:[], koyebLoading:false, koyebError:'',
+  custProv:{baseUrl:'',authHeader:'Authorization',authValue:'',appsPath:'/v1/apps'},
+  custLoading:false, custError:'', custResult:null,
 
   pageTitle(){
     const m={overview:"Vue d'ensemble",machines:'Machines',images:'Images OCI',
-      volumes:'Volumes',deploy:'Déployer',github:'GitHub',import:'Import Fly.io'};
+      volumes:'Volumes',apps:'Lancer une app',deploy:'Build & déployer',
+      github:'GitHub',migrate:'Migration'};
     return m[this.page]||this.page;
   },
 
@@ -635,14 +623,12 @@ function app(){return{
     catch{this.vms=[];}
     this.loadingVMs=false;
   },
-
   async loadImages(){
     this.loadingImages=true;
     try{const r=await fetch('/api/images');const d=await r.json();this.images=d.images||[];}
     catch{this.images=[];}
     this.loadingImages=false;
   },
-
   async loadHost(){
     try{const r=await fetch('/api/host');this.hostData=await r.json();this.hostOnline=true;
       this.hostInfo=this.hostData?.mem_free_mb?`RAM libre: ${this.hostData.mem_free_mb} MiB`:'ouiheberg';}
@@ -650,14 +636,12 @@ function app(){return{
   },
 
   totalMem(){return this.vms.reduce((s,v)=>s+(v.mem_mib||v.memory||0),0)},
-
   statusBadge(s){
     if(!s||s==='running')return'badge-green';
     if(s==='stopped'||s==='failed')return'badge-red';
     if(s==='starting')return'badge-yellow';
     return'badge-blue';
   },
-
   fmt(ts){
     if(!ts)return'—';
     try{return new Date(ts).toLocaleString('fr-FR',{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'});}
@@ -679,14 +663,12 @@ function app(){return{
   },
 
   confirmKill(vm){this.killTarget=vm},
-
   async killVM(vm){
     try{await fetch(`/api/vms/${vm.id}`,{method:'DELETE'});this.killTarget=null;await this.loadVMs();}
     catch(e){alert('Erreur: '+e.message);}
   },
 
   deployFromImage(img){this.deploy.project=img.name.split('/').pop()||img.name;this.go('deploy')},
-
   async triggerDeploy(){
     this.deploying=true;this.deployResult='';this.deployError='';
     try{
@@ -697,6 +679,7 @@ function app(){return{
     this.deploying=false;
   },
 
+  // ── GitHub ───────────────────────────────────────────────────────────────
   async connectGitHub(silent){
     this.ghLoading=true;this.ghError='';
     const t=this.ghTokenInput;
@@ -715,19 +698,15 @@ function app(){return{
     }
     this.ghLoading=false;
   },
-
   disconnectGitHub(){
     this.ghUser=null;this.ghToken='';this.ghTokenInput='';
-    this.ghRepos=[];this.ghSel=null;
-    localStorage.removeItem('o3c_gh_token');
+    this.ghRepos=[];this.ghSel=null;localStorage.removeItem('o3c_gh_token');
   },
-
   filteredRepos(){
     if(!this.ghFilter)return this.ghRepos.slice(0,60);
     const f=this.ghFilter.toLowerCase();
     return this.ghRepos.filter(r=>r.full_name.toLowerCase().includes(f)).slice(0,60);
   },
-
   deployGitHubRepo(){
     if(!this.ghSel)return;
     this.deploy.project=this.ghSel.name;
@@ -735,19 +714,73 @@ function app(){return{
     this.go('deploy');
   },
 
+  // ── App launch ───────────────────────────────────────────────────────────
+  addEnvVar(){this.af.envVars.push({k:'',v:''})},
+
+  s3EnvText(){
+    const s=this.af.s3;
+    const lines=[];
+    if(s.endpoint)lines.push('S3_ENDPOINT='+s.endpoint);
+    if(s.bucket)lines.push('S3_BUCKET='+s.bucket);
+    if(s.prefix)lines.push('S3_PREFIX='+s.prefix);
+    if(s.key)lines.push('AWS_ACCESS_KEY_ID='+s.key);
+    if(s.secret)lines.push('AWS_SECRET_ACCESS_KEY='+s.secret.replace(/./g,'•'));
+    return lines.join('\n');
+  },
+
+  async launchApp(){
+    this.launchingApp=true;this.launchError='';this.launchResult=null;
+    try{
+      const img=this.af.imgMode==='custom'?this.af.customImage:this.af.image;
+      const payload={
+        name:this.af.name, mem:this.af.mem, cpu:this.af.cpu,
+        disk:this.af.storage==='none'?this.af.disk:2
+      };
+      if(img){
+        const imgName=img.split('/').pop().split(':')[0];
+        payload.base=`/opt/firecracker/rootfs/${imgName}/latest.ext4`;
+      }
+      const r=await fetch('/api/vms',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+      if(!r.ok){const e=await r.json();throw new Error(e.detail||r.statusText);}
+      this.launchResult=await r.json();
+      await this.loadVMs();
+    }catch(e){this.launchError=e.message;}
+    this.launchingApp=false;
+  },
+
+  // ── Migration ────────────────────────────────────────────────────────────
   async loadFlyMachines(){
     this.flyLoading=true;this.flyError='';
     try{
-      const r=await fetch('/api/flyio/list',{
-        method:'POST',headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({token:this.flyToken})
-      });
+      const r=await fetch('/api/flyio/list',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:this.flyToken})});
       if(!r.ok)throw new Error((await r.json()).detail||r.statusText);
       const d=await r.json();
       this.flyApps=d.apps||[];
-      if(!this.flyApps.length)this.flyError='Aucune app trouvée — vérifiez votre token.';
+      if(!this.flyApps.length)this.flyError='Aucune app — vérifiez votre token.';
     }catch(e){this.flyError=e.message;}
     this.flyLoading=false;
+  },
+
+  async loadKoyeb(){
+    this.koyebLoading=true;this.koyebError='';
+    try{
+      const r=await fetch('/api/koyeb/list',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:this.koyebToken})});
+      if(!r.ok)throw new Error((await r.json()).detail||r.statusText);
+      const d=await r.json();
+      this.koyebApps=d.apps||[];
+      if(!this.koyebApps.length)this.koyebError='Aucune app Koyeb trouvée.';
+    }catch(e){this.koyebError=e.message;}
+    this.koyebLoading=false;
+  },
+
+  async loadCustom(){
+    this.custLoading=true;this.custError='';this.custResult=null;
+    try{
+      const r=await fetch('/api/custom/list',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(this.custProv)});
+      if(!r.ok)throw new Error((await r.json()).detail||r.statusText);
+      this.custResult=await r.json();
+    }catch(e){this.custError=e.message;}
+    this.custLoading=false;
   },
 
   migrateToVM(app,machine){
@@ -756,11 +789,20 @@ function app(){return{
     const name=app.name.replace(/^o3c-/,'').substring(0,20);
     const matchImg=this.images.find(i=>i.name.includes(app.name)||i.name.includes(name));
     this.spawn={
-      name,mem,cpu,disk:2,
+      name, mem, cpu, disk:2,
       base:matchImg?`/opt/firecracker/rootfs/${matchImg.name.split('/').pop()}/latest.ext4`:'',
       migrateNote:app.name==='o3c-mehdibaehr-attraction'
-        ?'Storage S3 : ori-mehdibaehr (Hetzner FSN1) reste intact — aucune migration de données nécessaire.'
+        ?'Storage S3 : ori-mehdibaehr (Hetzner FSN1) reste intact.'
         :`Migré depuis Fly.io: ${app.name}`
+    };
+    this.showSpawnModal=true;
+  },
+
+  migrateKoyeb(app,svc){
+    const name=app.name.substring(0,20);
+    this.spawn={
+      name, mem:256, cpu:1, disk:2, base:'',
+      migrateNote:`Migré depuis Koyeb: ${app.name}/${svc.name||svc.id}`
     };
     this.showSpawnModal=true;
   }
