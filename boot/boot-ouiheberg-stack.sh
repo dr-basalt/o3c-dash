@@ -167,9 +167,47 @@ SYSD
 systemctl enable o3c-build-webhook
 
 # ── 11. Forgejo (forge microVM) ──────────────────────────
-echo "[11] Forgejo will run as microVM in slot 1 (172.16.1.2)"
-echo "     See: /opt/firecracker/bin/fc-spawn --name=forge ..."
-echo "     and deploy/forge-vm.sh for Docker setup inside the forge VM"
+echo "[11] Forgejo setup: builder-base VM + Docker Forgejo container"
+
+# Spawn forge VM from builder-base (has Docker pre-installed)
+/opt/firecracker/bin/fc-spawn --name=forge --mem=2048 --cpu=1 --disk=5 \
+  --base=/opt/firecracker/builder-base.ext4
+
+FORGE_IP="172.16.1.2"
+FORGE_KEY="/opt/firecracker/vms/forge/id_fc"
+sleep 5
+
+# Start Forgejo with S3 storage (Hetzner ori-forge bucket)
+ssh -o StrictHostKeyChecking=no -i "$FORGE_KEY" root@$FORGE_IP "
+mkdir -p /data/gitea
+docker run -d --name forgejo --restart=unless-stopped -p 3000:3000 \
+  -v /data/gitea:/data/gitea \
+  -e GITEA__server__HTTP_PORT=3000 \
+  -e GITEA__server__ROOT_URL=https://forge.fly.ori3com.cloud/ \
+  -e GITEA__database__DB_TYPE=sqlite3 \
+  -e GITEA__database__PATH=/data/gitea/gitea.db \
+  -e GITEA__storage__STORAGE_TYPE=minio \
+  -e GITEA__storage__MINIO_ENDPOINT=fsn1.your-objectstorage.com \
+  -e GITEA__storage__MINIO_ACCESS_KEY_ID=${S3_KEY} \
+  -e GITEA__storage__MINIO_SECRET_ACCESS_KEY=${S3_SECRET} \
+  -e GITEA__storage__MINIO_BUCKET=${S3_BUCKET_FORGE} \
+  -e GITEA__storage__MINIO_USE_SSL=true \
+  -e GITEA__packages__ENABLED=true \
+  codeberg.org/forgejo/forgejo:9.0.3
+"
+sleep 8
+# Lock install + set secret key + create admin
+ssh -o StrictHostKeyChecking=no -i "$FORGE_KEY" root@$FORGE_IP "
+  sed -i 's/INSTALL_LOCK = false/INSTALL_LOCK = true/' /data/gitea/conf/app.ini
+  SK=\$(openssl rand -hex 32)
+  sed -i \"s/SECRET_KEY = \$/SECRET_KEY = \$SK/\" /data/gitea/conf/app.ini
+  docker restart forgejo
+  sleep 5
+  docker exec -u git forgejo /usr/local/bin/gitea admin user create \
+    --username dr-basalt --password '${FORGEJO_PASS:-Basalt1234!}' \
+    --email admin@ori3com.cloud --admin --config /data/gitea/conf/app.ini
+"
+echo "  Forgejo ready at http://$FORGE_IP:3000"
 
 # ── 12. Caddy ────────────────────────────────────────────
 echo "[12] Caddy..."
@@ -180,8 +218,10 @@ echo "[12] Caddy..."
 echo "======================================================"
 echo " Bootstrap complete!"
 echo " Next steps:"
-echo "  1. Install bin/ scripts from dr-basalt/o3c-dash"
-echo "  2. Set S3 credentials in /etc/opt/firecracker/env"
-echo "  3. Deploy Forgejo VM: bash /opt/firecracker/deploy/forge-vm.sh"
-echo "  4. Deploy o3c Console: bash /opt/firecracker/deploy/console-vm.sh"
+echo "  1. Set required env vars: S3_KEY, S3_SECRET, CF_API_TOKEN"
+echo "  2. Install bin/ scripts from dr-basalt/o3c-dash repo"
+echo "  3. Deploy console VM:"
+echo "     fc-build --repo=https://github.com/dr-basalt/o3c-dash --sha=\$(git ls-remote origin HEAD | cut -c1-8) --project=o3c-console"
+echo "     fc-spawn --name=o3c-console --mem=256 --cpu=1 --disk=2 --base=/opt/firecracker/rootfs/o3c-console/<SHA>.ext4"
+echo "  4. Add console Caddy entry and reload: systemctl reload caddy"
 echo "======================================================"
