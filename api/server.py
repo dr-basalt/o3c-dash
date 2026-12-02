@@ -131,7 +131,7 @@ async def list_volumes():
 
 # ─── Frontend ────────────────────────────────────────────────────────────────
 
-STATIC_DIR = os.path.join(os.path.dirname(__file__), "..", "static")
+STATIC_DIR = os.path.join(os.path.dirname(__file__), "static")
 
 @app.get("/", include_in_schema=False)
 async def serve_index():
