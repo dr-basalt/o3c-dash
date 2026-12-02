@@ -132,8 +132,56 @@ async def trigger_deploy(req: DeployRequest):
 
 @app.get("/api/volumes")
 async def list_volumes():
-    # Placeholder — ZeroFS volumes are managed per-host, no central API yet
     return {"volumes": []}
+
+# ─── GitHub proxy ────────────────────────────────────────────────────────────
+
+@app.get("/api/github/user")
+async def github_user(token: str = ""):
+    t = token or os.getenv("GITHUB_TOKEN", "")
+    if not t:
+        raise HTTPException(400, "token required")
+    try:
+        return await _get("https://api.github.com/user",
+            headers={"Authorization": f"token {t}", "Accept": "application/vnd.github.v3+json"})
+    except Exception as e:
+        raise HTTPException(502, str(e))
+
+@app.get("/api/github/repos")
+async def github_repos(token: str = "", page: int = 1):
+    t = token or os.getenv("GITHUB_TOKEN", "")
+    if not t:
+        raise HTTPException(400, "token required")
+    try:
+        return await _get(
+            f"https://api.github.com/user/repos?per_page=100&sort=updated&page={page}&affiliation=owner",
+            headers={"Authorization": f"token {t}", "Accept": "application/vnd.github.v3+json"})
+    except Exception as e:
+        raise HTTPException(502, str(e))
+
+# ─── Fly.io proxy ────────────────────────────────────────────────────────────
+
+class FlyListReq(BaseModel):
+    token: str
+
+@app.post("/api/flyio/list")
+async def flyio_list(req: FlyListReq):
+    hdrs = {"Authorization": f"Bearer {req.token}"}
+    try:
+        apps_resp = await _get("https://api.machines.dev/v1/apps?org_slug=personal", headers=hdrs)
+        apps_list = apps_resp.get("apps") or []
+        out = []
+        for a in apps_list:
+            name = a.get("name", "")
+            try:
+                machines = await _get(f"https://api.machines.dev/v1/apps/{name}/machines", headers=hdrs)
+                mlist = machines if isinstance(machines, list) else []
+            except Exception:
+                mlist = []
+            out.append({"name": name, "status": a.get("status", ""), "machines": mlist})
+        return {"apps": out}
+    except Exception as e:
+        raise HTTPException(502, str(e))
 
 # ─── Frontend ────────────────────────────────────────────────────────────────
 
