@@ -113,6 +113,13 @@ flyio_list_apps → pull_fly_image (skopeo login + oci-to-rootfs) → register_p
 ```
 Pilotable param-less (secrets côté console) depuis la console ou un agent MCP. Exemple vécu : `mehdibaehr-attraction` migré + cutover DNS, laissé scale-to-zero.
 
+### 4.6 Overcommit RAM (densité)
+La somme des RAM **allouées** peut dépasser la RAM physique du nœud, car Firecracker ne commit que les pages réellement touchées (demand-paging) — ex. lago alloué 3072 MiB mais ~1000 MiB réels. Activé sur ouiheberg :
+- **KSM** (dédup des pages identiques entre VMs de même base) — `o3c-ksm.service`.
+- **swap 4 Go** (filet quand l'usage réel dépasse le physique) + `vm.overcommit_memory=1`, `vm.swappiness=10`.
+- **Visibilité console** : carte « RAM allouée / réelle » (RSS des process firecracker) + ratio overcommit ; `/api/host` expose `vm_rss_used_mib`, `mem_total_mib`, `swap_total_mib`, `ksm`.
+- **Niveau suivant** (à construire) : **balloon device** Firecracker par VM → réclamer dynamiquement la RAM libre des guests (overcommit maîtrisé sans dépendre du swap).
+
 ### 4.5 Facturation / FinOps (cible)
 - **Lago** = vérité billing (MRR/ARR/usage/entitlements), déployé résident.
 - **Table `feature_usage`** (Neon, à coder) = COGS par feature → marge par plan.

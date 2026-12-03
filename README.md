@@ -10,6 +10,7 @@ Live : **https://console.fly.ori3com.cloud**
 
 - **[docs/CONOPS.md](docs/CONOPS.md)** — Concept of Operations : vision, composants, flux, topologie, sécurité, roadmap.
 - **[docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)** — guide de dev : procédures de déploiement, recettes d'extension, gotchas.
+- **[docs/MIGRATE-K8S.md](docs/MIGRATE-K8S.md)** — proposition : migrer un pod/déploiement K8s → microVM.
 - **[mcp/README.md](mcp/README.md)** — serveur MCP (pilotage par agent / OpenClaw).
 
 ## Composants
