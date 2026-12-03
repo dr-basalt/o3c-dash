@@ -189,7 +189,7 @@
         <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-4">
           <div class="stat-card"><div class="text-dark-muted text-xs font-medium uppercase tracking-wide">VMs actives</div><div class="text-2xl lg:text-3xl font-bold text-white" x-text="vms.filter(v=>v.status==='running').length"></div><div class="text-xs text-dark-muted" x-text="vms.length+' total'"></div></div>
           <div class="stat-card"><div class="text-dark-muted text-xs font-medium uppercase tracking-wide">Images OCI</div><div class="text-2xl lg:text-3xl font-bold text-white" x-text="images.length"></div><div class="text-xs text-dark-muted">Forgejo registry</div></div>
-          <div class="stat-card"><div class="text-dark-muted text-xs font-medium uppercase tracking-wide">RAM allouée</div><div class="text-2xl lg:text-3xl font-bold text-white" x-text="totalMem()+' MiB'"></div><div class="text-xs text-dark-muted">des VMs running</div></div>
+          <div class="stat-card"><div class="text-dark-muted text-xs font-medium uppercase tracking-wide">RAM allouée / réelle</div><div class="text-2xl lg:text-3xl font-bold text-white"><span x-text="totalMem()"></span><span class="text-sm text-dark-muted"> / <span x-text="hostData?.vm_rss_used_mib??'?'"></span> MiB réel</span></div><div class="text-xs text-dark-muted">phys <span x-text="hostData?.mem_total_mib??'?'"></span> MiB · overcommit <span :class="overcommitRatio()>1?'text-amber-400':'text-dark-muted'" x-text="overcommitRatio()+'×'"></span></div></div>
           <div class="stat-card"><div class="text-dark-muted text-xs font-medium uppercase tracking-wide">Région</div><div class="text-xl lg:text-2xl font-bold text-white">FSN1</div><div class="text-xs text-dark-muted">Hetzner · ouiheberg</div></div>
         </div>
         <div class="card mb-4">
@@ -1194,11 +1194,13 @@ function app(){return{
   },
   async loadHost(){
     try{const r=await fetch('/api/host');this.hostData=await r.json();this.hostOnline=true;
-      this.hostInfo=this.hostData?.mem_free_mb?`RAM libre: ${this.hostData.mem_free_mb} MiB`:'ouiheberg';}
+      const h=this.hostData||{};
+      this.hostInfo=h.mem_total_mib?`RAM ${h.vm_rss_used_mib||0}/${h.mem_total_mib} MiB · KSM ${h.ksm?'on':'off'}`:'ouiheberg';}
     catch{this.hostOnline=false;this.hostInfo='';}
   },
 
   totalMem(){return this.vms.filter(v=>v.status==='running').reduce((s,v)=>s+(v.mem_mib||v.memory||0),0)},
+  overcommitRatio(){const phys=this.hostData?.mem_total_mib||0;return phys?Math.round(this.totalMem()/phys*100)/100:0},
   statusBadge(s){
     if(!s||s==='running')return'badge-green';
     if(s==='stopped'||s==='failed')return'badge-red';

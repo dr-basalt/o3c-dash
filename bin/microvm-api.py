@@ -134,6 +134,37 @@ def _vm_ip(name):
     except Exception:
         return None
 
+def _rss_mib(pid):
+    """Actual host memory committed by a (firecracker) process, in MiB."""
+    try:
+        for line in open(f"/proc/{pid}/status"):
+            if line.startswith("VmRSS:"):
+                return round(int(line.split()[1]) / 1024)
+    except Exception:
+        pass
+    return 0
+
+def _meminfo():
+    d = {}
+    try:
+        for line in open("/proc/meminfo"):
+            k, v = line.split(":", 1)
+            d[k] = int(v.strip().split()[0])  # kB
+    except Exception:
+        pass
+    ksm = 0
+    try:
+        ksm = int(open("/sys/kernel/mm/ksm/run").read().strip())
+    except Exception:
+        pass
+    return {
+        "mem_total_mib": round(d.get("MemTotal", 0) / 1024),
+        "mem_available_mib": round(d.get("MemAvailable", 0) / 1024),
+        "swap_total_mib": round(d.get("SwapTotal", 0) / 1024),
+        "swap_free_mib": round(d.get("SwapFree", 0) / 1024),
+        "ksm": ksm,
+    }
+
 def _vm_url_map():
     """Map guest_ip → [exposed FQDNs], resolved from static routes + projects +
     custom domains (gateway-routed hosts resolve to their project's VM IP)."""
@@ -184,8 +215,28 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 vms = json.loads(r.stdout or "[]")
                 umap = _vm_url_map()
+                live_names = set()
                 for v in vms:
                     v["urls"] = umap.get(v.get("guest_ip"), [])
+                    v["rss_mib"] = _rss_mib(v.get("pid", 0)) if v.get("status") == "running" else 0
+                    live_names.add(v.get("id"))
+                # Union registered projects that have no live VM dir → show as stopped
+                for pf in Path(PROJ_DIR).glob("*/project.json"):
+                    try:
+                        p = json.loads(pf.read_text())
+                        if p["name"] in live_names:
+                            continue
+                        vms.append({
+                            "id": p["name"], "status": "stopped",
+                            "guest_ip": _vm_ip(p["name"]) or "",
+                            "mem_mib": p.get("machine", {}).get("mem_mb", 512),
+                            "vcpu": p.get("machine", {}).get("vcpu", 1),
+                            "slot": None, "pid": None, "rss_mib": 0,
+                            "urls": umap.get(_vm_ip(p["name"]), []),
+                            "scale_to_zero": p.get("scale_to_zero", False),
+                        })
+                    except Exception:
+                        pass
                 self._send(200, {"vms": vms})
             except Exception:
                 self._send(200, {"vms": []})
@@ -221,8 +272,20 @@ class Handler(BaseHTTPRequestHandler):
             self._send(200, json.loads(open(pfile).read()))
 
         elif path == "/v1/healthz":
-            self._send(200, {"ok": True, "domain": DOMAIN,
-                             "projects": len(list(Path(PROJ_DIR).glob("*/project.json")))})
+            # sum actual RSS of all firecracker processes = real committed memory
+            rss = 0
+            for mf in Path(VM_DIR).glob("*/meta.json"):
+                try:
+                    pid = json.loads(mf.read_text()).get("pid", 0)
+                    os.kill(pid, 0)
+                    rss += _rss_mib(pid)
+                except Exception:
+                    pass
+            info = {"ok": True, "domain": DOMAIN, "region": "FSN1",
+                    "projects": len(list(Path(PROJ_DIR).glob("*/project.json"))),
+                    "vm_rss_used_mib": rss}
+            info.update(_meminfo())
+            self._send(200, info)
         else:
             self._send(404, {"error": "not found"})
 
