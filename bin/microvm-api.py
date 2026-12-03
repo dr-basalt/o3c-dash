@@ -1,53 +1,101 @@
 #!/usr/bin/env python3
-"""fcpd — o3c microVM control plane v0.2 (Phase 4 proto)
-Routes: existing fc-spawn/kill/list wraps + projects + Caddy routing
+"""fcpd — o3c microVM control plane v0.3
+Routes: fc-spawn/kill/list wraps + projects + Caddy routing + image pull + env injection
 """
-import json, os, subprocess, threading, tomllib, re
+import json, os, subprocess, shlex, threading, tomllib, re
 from http.server import HTTPServer, BaseHTTPRequestHandler
 from urllib.parse import urlparse
 from pathlib import Path
 
-PORT      = 7700
-VM_DIR    = "/opt/firecracker/vms"
-PROJ_DIR  = "/opt/firecracker/projects"
-CADDY_CFG = "/etc/caddy/Caddyfile"
-DOMAIN    = "fly.ori3com.cloud"
+PORT       = 7700
+VM_DIR     = "/opt/firecracker/vms"
+PROJ_DIR   = "/opt/firecracker/projects"
+ROOTFS_DIR = "/opt/firecracker/rootfs"
+CADDY_CFG  = "/etc/caddy/Caddyfile"
+DOMAIN     = "fly.ori3com.cloud"
 
 os.makedirs(PROJ_DIR, exist_ok=True)
 
 # ── Caddy config management ───────────────────────────────────────────────────
 
+# Hand-maintained static routes that must survive every regeneration. A project
+# with the same subdomain name overrides the static entry (dynamic wins).
+STATIC_ROUTES = {
+    "forge":   ("172.16.1.2", 3000),
+    "console": ("172.16.2.2", 8080),
+    "build":   ("127.0.0.1", 9100),
+    "lago":    ("172.16.4.2", 80),
+}
+# Scale-to-zero wake proxy (fc-gateway): scale_to_zero projects route here instead
+# of directly at their microVM IP, so requests wake the VM on demand.
+GATEWAY = ("127.0.0.1", 9200)
+
+# Extra site blocks (custom domains outside *.DOMAIN) appended verbatim, and
+# preserved across every regeneration. Format: fqdn -> (ip, port).
+_CF_TOK = os.environ.get("CLOUDFLARE_API_TOKEN", "")
+EXTRA_CUSTOM_DOMAINS = {
+    # mehdibaehr is scale-to-zero → route its custom domain through the gateway.
+    "mehdibaehr-attraction.ori3com.cloud": GATEWAY,
+}
+EXTRA_SITES = (
+    "harbor.evo.coachlibre.com {\n"
+    "  tls {\n    dns cloudflare " + _CF_TOK + "\n  }\n"
+    "  reverse_proxy 127.0.0.1:5080\n}\n\n"
+) + "".join(
+    f"{fqdn} {{\n  tls {{\n    dns cloudflare {_CF_TOK}\n  }}\n  reverse_proxy {ip}:{port}\n}}\n\n"
+    for fqdn, (ip, port) in EXTRA_CUSTOM_DOMAINS.items()
+)
+
 def _caddy_routes():
-    """Read all project meta and return list of (hostname, vm_ip, port) tuples."""
+    """Return (hostname, ip, port) per project. scale_to_zero → gateway (so a
+    request wakes the VM); otherwise the live VM IP (only if currently up)."""
     routes = []
     for proj_file in Path(PROJ_DIR).glob("*/project.json"):
         try:
             p = json.loads(proj_file.read_text())
-            if p.get("vm_ip") and p.get("port"):
-                hostname = f"{p['name']}.{DOMAIN}"
-                routes.append((hostname, p["vm_ip"], p["port"]))
+            name = p["name"]; port = p.get("port", 8080)
+            hostname = f"{name}.{DOMAIN}"
+            if p.get("scale_to_zero"):
+                routes.append((hostname, GATEWAY[0], GATEWAY[1]))
+            elif p.get("vm_ip"):
+                routes.append((hostname, p["vm_ip"], port))
         except Exception:
             pass
     return routes
 
 def _caddy_rewrite():
-    """Regenerate Caddyfile from project registry and reload Caddy."""
-    routes = _caddy_routes()
+    """Regenerate Caddyfile from static routes + project registry, then reload Caddy."""
+    # Merge static routes with dynamic project routes; dynamic (project) wins.
+    merged = dict(STATIC_ROUTES)  # name -> (ip, port)
+    for hostname, vm_ip, port in _caddy_routes():
+        merged[hostname.split('.')[0]] = (vm_ip, port)
+
     lines = ['{\n  email kurushi9000@gmail.com\n}\n\n']
     lines.append(f'*.{DOMAIN}, {DOMAIN} {{\n')
     lines.append(f'  tls {{\n    dns cloudflare {os.environ.get("CLOUDFLARE_API_TOKEN","")}\n  }}\n\n')
-    # Static: forge
-    lines.append(f'  @forgejo host forge.{DOMAIN}\n')
-    lines.append(f'  handle @forgejo {{\n    reverse_proxy 172.16.2.2:3000\n  }}\n\n')
-    for hostname, vm_ip, port in routes:
-        safe = re.sub(r'[^a-z0-9_]', '_', hostname.split('.')[0])
-        lines.append(f'  @{safe} host {hostname}\n')
+    for name, (vm_ip, port) in merged.items():
+        safe = re.sub(r'[^a-z0-9_]', '_', name)
+        lines.append(f'  @{safe} host {name}.{DOMAIN}\n')
         lines.append(f'  handle @{safe} {{\n    reverse_proxy {vm_ip}:{port}\n  }}\n\n')
-    lines.append(f'  respond "No app found for {{http.request.host}}" 404\n}}\n')
+    lines.append(f'  respond "No app found for {{http.request.host}}" 404\n}}\n\n')
+    lines.append(EXTRA_SITES)
     with open(CADDY_CFG, 'w') as f:
         f.writelines(lines)
     subprocess.run(["caddy-cf", "reload", "--config", CADDY_CFG],
                    capture_output=True, timeout=10)
+
+def _inject_env(guest_ip, ssh_key, env_dict):
+    """SSH into a booted VM and write env vars to /etc/app-env."""
+    if not env_dict:
+        return
+    lines = "\n".join(f'export {k}="{v}"' for k, v in env_dict.items())
+    script = f"printf '%s\\n' {shlex.quote(lines)} > /etc/app-env && chmod 600 /etc/app-env && ln -sf /etc/app-env /etc/profile.d/app-env.sh"
+    subprocess.run(
+        ["ssh", "-i", ssh_key, "-o", "StrictHostKeyChecking=no",
+         "-o", "UserKnownHostsFile=/dev/null", "-o", "LogLevel=ERROR",
+         f"root@{guest_ip}", script],
+        timeout=15, capture_output=True
+    )
 
 def _parse_machine_toml(toml_str):
     """Parse machine.toml content, return dict with run/resources/scale sections."""
@@ -68,6 +116,19 @@ def _parse_machine_toml(toml_str):
 
 # ── HTTP handler ──────────────────────────────────────────────────────────────
 
+def _vm_running(name):
+    """True if the project's microVM process is alive."""
+    mf = f"{VM_DIR}/{name}/meta.json"
+    if not os.path.isfile(mf):
+        return False
+    try:
+        pid = json.loads(open(mf).read()).get("pid", 0)
+        os.kill(pid, 0)
+        return True
+    except Exception:
+        return False
+
+
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, fmt, *args): pass
 
@@ -87,7 +148,7 @@ class Handler(BaseHTTPRequestHandler):
         path = urlparse(self.path).path.rstrip("/")
 
         if path == "/health":
-            self._send(200, {"ok": True, "version": "fcpd-0.2"})
+            self._send(200, {"ok": True, "version": "fcpd-0.3"})
 
         elif path == "/vms":
             r = subprocess.run(["fc-list", "--json"], capture_output=True, text=True, timeout=5)
@@ -108,8 +169,13 @@ class Handler(BaseHTTPRequestHandler):
         elif path == "/v1/projects":
             projects = []
             for pf in Path(PROJ_DIR).glob("*/project.json"):
-                try: projects.append(json.loads(pf.read_text()))
-                except: pass
+                try:
+                    p = json.loads(pf.read_text())
+                    p["mem_mb"] = p.get("machine", {}).get("mem_mb", 512)
+                    p["status"] = "running" if _vm_running(p["name"]) else "stopped"
+                    projects.append(p)
+                except Exception:
+                    pass
             self._send(200, {"projects": projects})
 
         elif path.startswith("/v1/projects/"):
@@ -147,6 +213,8 @@ class Handler(BaseHTTPRequestHandler):
             for line in reversed(r.stdout.strip().splitlines()):
                 try: meta = json.loads(line); break
                 except: pass
+            if meta and body.get("env"):
+                _inject_env(meta["guest_ip"], meta.get("ssh_key", f"{VM_DIR}/{meta['id']}/id_fc"), body["env"])
             self._send(201, meta or {"stdout": r.stdout})
 
         # ── POST /v1/projects (register project) ──
@@ -162,8 +230,9 @@ class Handler(BaseHTTPRequestHandler):
                 "github_url": body.get("github_url", ""),
                 "branch": body.get("branch", "main"),
                 "machine": parsed,
+                "env": body.get("env", {}),
                 "vm_ip": None,
-                "port": parsed.get("port", 8080),
+                "port": body.get("port", parsed.get("port", 8080)),
                 "status": "registered",
                 "hostname": f"{name}.{DOMAIN}",
             }
@@ -186,8 +255,14 @@ class Handler(BaseHTTPRequestHandler):
             args = ["fc-spawn", f"--name={name}",
                     f"--mem={m.get('mem_mb', 512)}",
                     f"--cpu={m.get('vcpu', 1)}"]
-            if p.get("base_rootfs"):
-                args.append(f"--base={p['base_rootfs']}")
+            # Base rootfs: explicit > pulled image (ROOTFS_DIR/<name>/latest.ext4) > default
+            base = p.get("base_rootfs")
+            if not base:
+                pulled = f"{ROOTFS_DIR}/{name}/latest.ext4"
+                if os.path.isfile(pulled):
+                    base = pulled
+            if base:
+                args.append(f"--base={base}")
             try:
                 r = subprocess.run(args, capture_output=True, text=True, timeout=120)
             except subprocess.TimeoutExpired:
@@ -203,7 +278,28 @@ class Handler(BaseHTTPRequestHandler):
                 p["status"] = "running"
                 with open(pfile, "w") as f: json.dump(p, f, indent=2)
                 _caddy_rewrite()
+                if p.get("env"):
+                    _inject_env(meta["guest_ip"],
+                                meta.get("ssh_key", f"{VM_DIR}/{name}/id_fc"),
+                                p["env"])
             self._send(200, {"deployed": name, "vm": meta})
+
+        # ── POST /v1/projects/:name/scale2zero (toggle wake-on-request) ──
+        elif re.match(r'^/v1/projects/[a-z0-9-]+/scale2zero$', path):
+            name = path.split("/")[3]
+            pfile = f"{PROJ_DIR}/{name}/project.json"
+            if not os.path.isfile(pfile):
+                self._send(404, {"error": "project not found"}); return
+            body = self._read_body()
+            p = json.loads(open(pfile).read())
+            p["scale_to_zero"] = bool(body.get("enabled", True))
+            if "idle_timeout_s" in body:
+                p["idle_timeout_s"] = int(body["idle_timeout_s"])
+            p.setdefault("idle_timeout_s", 300)
+            with open(pfile, "w") as f: json.dump(p, f, indent=2)
+            _caddy_rewrite()  # reroute via gateway (on) or direct VM IP (off)
+            self._send(200, {"name": name, "scale_to_zero": p["scale_to_zero"],
+                             "idle_timeout_s": p["idle_timeout_s"]})
 
         # ── POST /v1/projects/:name/wake ──
         elif re.match(r'^/v1/projects/[a-z0-9-]+/wake$', path):
@@ -226,6 +322,39 @@ class Handler(BaseHTTPRequestHandler):
                 with open(pfile, "w") as f: json.dump(p, f, indent=2)
                 _caddy_rewrite()
             self._send(200, {"slept": name})
+
+        # ── POST /v1/images/pull (registry → rootfs, docker-less via skopeo) ──
+        elif path == "/v1/images/pull":
+            body = self._read_body()
+            fly_token = body.get("fly_token", "")
+            image     = body.get("image", "")
+            name      = body.get("name") or re.sub(r'[^a-z0-9-]', '-', image.split("/")[-1].split(":")[0])
+            size_gib  = int(body.get("size_gib", 4))
+
+            if not image:
+                self._send(400, {"error": "image required"}); return
+
+            # Authenticate skopeo against the source registry; the credential persists
+            # to the default auth file that oci-to-rootfs's internal `skopeo copy` reuses.
+            src_registry = image.split("/")[0]
+            if fly_token:
+                login = subprocess.run(
+                    ["skopeo", "login", "--username", "x", "--password-stdin", src_registry],
+                    input=fly_token.encode(), capture_output=True, timeout=30
+                )
+                if login.returncode != 0:
+                    self._send(500, {"error": f"skopeo login {src_registry}: {login.stderr.decode()[:300]}"}); return
+
+            os.makedirs(f"{ROOTFS_DIR}/{name}", exist_ok=True)
+            rootfs_path = f"{ROOTFS_DIR}/{name}/latest.ext4"
+            r = subprocess.run(
+                ["/opt/firecracker/bin/oci-to-rootfs", image, rootfs_path, f"--size={size_gib}"],
+                capture_output=True, text=True, timeout=900
+            )
+            if r.returncode != 0:
+                self._send(500, {"error": f"oci-to-rootfs: {(r.stderr or r.stdout)[:400]}"}); return
+
+            self._send(201, {"name": name, "rootfs": rootfs_path})
 
         else:
             self._send(404, {"error": "not found"})
@@ -253,7 +382,7 @@ class Handler(BaseHTTPRequestHandler):
 
 if __name__ == "__main__":
     srv = HTTPServer(("0.0.0.0", PORT), Handler)
-    print(f"fcpd 0.2 on 0.0.0.0:{PORT} | domain={DOMAIN}", flush=True)
+    print(f"fcpd 0.3 on 0.0.0.0:{PORT} | domain={DOMAIN}", flush=True)
     try:
         srv.serve_forever()
     except KeyboardInterrupt:

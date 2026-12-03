@@ -1,0 +1,17 @@
+name = "o3c-router"
+main = "index.js"
+compatibility_date = "2024-01-01"
+usage_model = "bundled"
+
+# KV binding — namespace ID must be filled after creation
+[[kv_namespaces]]
+binding = "ROUTING_KV"
+id = "e02cbd993aa14257bd52597ee7d6c554"
+
+# Worker routes (applied to ori3com.cloud zone)
+# Activate via: wrangler deploy --env production
+[env.production]
+routes = [
+  { pattern = "*.fly.ori3com.cloud/*", zone_name = "ori3com.cloud" },
+  { pattern = "fly.ori3com.cloud/*",   zone_name = "ori3com.cloud" }
+]
