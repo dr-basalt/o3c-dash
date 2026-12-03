@@ -128,6 +128,35 @@ def _vm_running(name):
     except Exception:
         return False
 
+def _vm_ip(name):
+    try:
+        return json.loads(open(f"{VM_DIR}/{name}/meta.json").read()).get("guest_ip")
+    except Exception:
+        return None
+
+def _vm_url_map():
+    """Map guest_ip → [exposed FQDNs], resolved from static routes + projects +
+    custom domains (gateway-routed hosts resolve to their project's VM IP)."""
+    m = {}
+    def add(ip, host):
+        if not ip:
+            return
+        m.setdefault(ip, [])
+        if host not in m[ip]:
+            m[ip].append(host)
+    for name, (ip, port) in STATIC_ROUTES.items():
+        if ip != GATEWAY[0]:
+            add(ip, f"{name}.{DOMAIN}")
+    for pf in Path(PROJ_DIR).glob("*/project.json"):
+        try:
+            p = json.loads(pf.read_text())
+            add(_vm_ip(p["name"]), f"{p['name']}.{DOMAIN}")
+        except Exception:
+            pass
+    for fqdn, _t in EXTRA_CUSTOM_DOMAINS.items():
+        add(_vm_ip(fqdn.split(".")[0]), fqdn)
+    return m
+
 
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, fmt, *args): pass
@@ -152,8 +181,14 @@ class Handler(BaseHTTPRequestHandler):
 
         elif path == "/vms":
             r = subprocess.run(["fc-list", "--json"], capture_output=True, text=True, timeout=5)
-            try: self._send(200, {"vms": json.loads(r.stdout or "[]")})
-            except: self._send(200, {"vms": []})
+            try:
+                vms = json.loads(r.stdout or "[]")
+                umap = _vm_url_map()
+                for v in vms:
+                    v["urls"] = umap.get(v.get("guest_ip"), [])
+                self._send(200, {"vms": vms})
+            except Exception:
+                self._send(200, {"vms": []})
 
         elif path.startswith("/vms/"):
             vm_id = path[5:]
