@@ -14,6 +14,7 @@ o3c-dash/
 │   ├── microvm-api.py        # fcpd :7700 — REST host (fc-spawn/kill, projects, Caddy rewrite, image pull skopeo)
 │   ├── fc-gateway.py         # :9200 — wake-on-request proxy + reaper (scale-to-zero)
 │   ├── fc-spawn / fc-kill / fc-list   # primitives Firecracker (bash)
+│   ├── fc-snapshot / fc-restore       # snapshot/resume (scale-to-zero stateful, ~200ms)
 │   ├── oci-to-rootfs / fc-build       # OCI image → ext4 rootfs ; git → image (sur le host)
 │   └── forge-recover.sh      # redémarrage Forgejo
 ├── worker/
@@ -94,6 +95,10 @@ fc-build spawn un VM builder éphémère (docker embarqué), build, push Forgejo
 ### Rendre une app scale-to-zero
 Toggle console (Scheduler › MicroVMs) **ou** `POST /api/projects/:name/scale2zero {enabled,idle_timeout_s}`.
 Effet : `project.json.scale_to_zero=true` + `_caddy_rewrite()` route le host via le gateway `127.0.0.1:9200`.
+
+- **Stateless** (données en S3/bakées) : laisser le défaut (kill+respawn). Nécessite une image à `ROOTFS_DIR/<name>/latest.ext4` pour le cold spawn.
+- **Stateful** (registry, DB…) : ajouter `"snapshot": true` dans `project.json` → sleep via `fc-snapshot` (préserve données + RAM state), wake via `fc-restore` (~200ms). Enregistrer le VM existant comme projet (ex. forge : `{name:"forge",port:3000,machine:{mem_mb:2048},scale_to_zero:true,snapshot:true,idle_timeout_s:600}`), puis `_caddy_rewrite` le route via le gateway.
+- ⚠️ Jamais sur un service à cron continu (Lago clock).
 
 ### Ajouter un provider au scheduler
 `POST /api/scheduler/providers` (id, name, type, region, cost_eur_s, wake_ms, availability). Le scoring l'inclut automatiquement.

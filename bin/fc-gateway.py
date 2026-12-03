@@ -73,21 +73,27 @@ def _tcp_ready(ip, port, timeout=1):
         return False
 
 def _wake(proj):
-    """Ensure the project's VM is up and its port is accepting; return guest_ip or None."""
+    """Ensure the project's VM is up and its port is accepting; return guest_ip or None.
+    Prefers Firecracker snapshot restore (~200ms, stateful-safe) over cold spawn."""
     name = proj["name"]
     port = proj.get("port", 8080)
     with _lock_for(name):
         m = _alive(name)
         if not m:
-            # stale dir/sentinel from a dead VM blocks fc-spawn → clean it
-            subprocess.run([f"{BIN}/fc-kill", name], capture_output=True, timeout=20)
-            mc = proj.get("machine", {})
+            snap = f"{VM_DIR}/{name}/snap.state"
             base = proj.get("base_rootfs") or f"{ROOTFS_DIR}/{name}/latest.ext4"
-            args = [f"{BIN}/fc-spawn", f"--name={name}",
-                    f"--mem={mc.get('mem_mb', 512)}", f"--cpu={mc.get('vcpu', 1)}"]
-            if os.path.isfile(base):
-                args.append(f"--base={base}")
-            subprocess.run(args, capture_output=True, text=True, timeout=120)
+            if os.path.isfile(snap):
+                # fast resume from snapshot (preserves memory + disk state)
+                subprocess.run([f"{BIN}/fc-restore", name], capture_output=True, text=True, timeout=90)
+            elif os.path.isfile(base):
+                # cold spawn from image (stateless). clean stale dir/sentinel first.
+                subprocess.run([f"{BIN}/fc-kill", name], capture_output=True, timeout=20)
+                mc = proj.get("machine", {})
+                subprocess.run([f"{BIN}/fc-spawn", f"--name={name}",
+                                f"--mem={mc.get('mem_mb', 512)}", f"--cpu={mc.get('vcpu', 1)}",
+                                f"--base={base}"], capture_output=True, text=True, timeout=120)
+            else:
+                return None  # no snapshot and no base image → cannot wake
             m = _vm_meta(name)
         if not m:
             return None
@@ -116,7 +122,11 @@ def _reaper():
             idle = p.get("idle_timeout_s", DEFAULT_IDLE)
             last = _last_active.get(name, 0)
             if _alive(name) and last and (now - last) > idle:
-                subprocess.run([f"{BIN}/fc-kill", name], capture_output=True, timeout=20)
+                # stateful (snapshot) → pause+snapshot (preserve data); else kill+respawn
+                if p.get("snapshot"):
+                    subprocess.run([f"{BIN}/fc-snapshot", name], capture_output=True, timeout=90)
+                else:
+                    subprocess.run([f"{BIN}/fc-kill", name], capture_output=True, timeout=20)
 
 # ── HTTP proxy handler ────────────────────────────────────────────────────────
 

@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+# fc-snapshot <name> — pause a running microVM, take a Full Firecracker snapshot,
+# then kill the firecracker process to free RAM. Keeps the VM dir, rootfs, TAP and
+# meta.json so fc-restore can resume it later (stateful scale-to-zero).
+set -euo pipefail
+
+NAME="${1:?usage: fc-snapshot <name>}"
+VMDIR="/opt/firecracker/vms/$NAME"
+[ -d "$VMDIR" ] || { echo "ERROR: VM '$NAME' not found" >&2; exit 1; }
+SOCK="$VMDIR/fc.sock"
+[ -S "$SOCK" ] || { echo "ERROR: api socket missing (VM not running?)" >&2; exit 1; }
+
+PID=$(python3 -c "import json;print(json.load(open('$VMDIR/meta.json'))['pid'])")
+
+api() { curl -s --unix-socket "$SOCK" -H 'Content-Type: application/json' "$@"; }
+
+echo "[fc-snapshot] pausing $NAME"
+api -X PATCH "http://localhost/vm" -d '{"state":"Paused"}' >/dev/null
+
+echo "[fc-snapshot] creating Full snapshot"
+api -X PUT "http://localhost/snapshot/create" -d "{
+  \"snapshot_type\": \"Full\",
+  \"snapshot_path\": \"$VMDIR/snap.state\",
+  \"mem_file_path\": \"$VMDIR/snap.mem\"
+}" >/dev/null
+
+# Free RAM: kill the firecracker process; keep dir/rootfs/TAP/meta + snapshot files.
+kill "$PID" 2>/dev/null || true
+sleep 0.4
+kill -9 "$PID" 2>/dev/null || true
+rm -f "$SOCK"
+touch "$VMDIR/.snapshotted"
+echo "[fc-snapshot] OK: $NAME snapshotted ($(du -sh "$VMDIR/snap.mem" 2>/dev/null | cut -f1) mem) — RAM freed"

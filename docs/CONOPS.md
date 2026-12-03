@@ -86,12 +86,19 @@ client → DNS (ori3com.cloud) → IP ouiheberg 82.41.137.33 → Caddy :443
        → proxy vers IP_VM:port   (header X-O3C-Woke)
 ```
 
-### 4.2 Scale-to-zero (comme Fly)
-- Un projet porte `scale_to_zero: true` + `idle_timeout_s` dans son `project.json`.
-- **Réveil** : toute requête passe par fc-gateway qui spawn le VM à la demande (~4s cold start).
-- **Reaper** : thread fc-gateway, toutes les 30s, `fc-kill` les projets scale-to-zero inactifs > timeout (libère la RAM).
+### 4.2 Scale-to-zero (comme Fly) — deux mécanismes
+Un projet porte `scale_to_zero: true` + `idle_timeout_s` (+ `snapshot: true` si stateful).
+
+| Mécanisme | Pour | Sleep | Wake | Préserve données ? |
+|-----------|------|-------|------|--------------------|
+| **kill + respawn** (défaut) | apps **stateless** (données en S3/bakées) | `fc-kill` | `fc-spawn` depuis l'image (~4s) | non (rootfs neuf) |
+| **snapshot / resume** (`snapshot:true`) | apps **stateful** (forge, bases…) | `fc-snapshot` (pause + Full snapshot + kill → RAM libérée, disque gardé) | `fc-restore` (**~200ms**, état mémoire + disque préservés) | **oui** |
+
+- **Réveil** : toute requête passe par fc-gateway → si snapshot présent → `fc-restore` ; sinon cold `fc-spawn`.
+- **Reaper** : thread fc-gateway (30s) → projets inactifs > timeout → `fc-snapshot` (stateful) ou `fc-kill` (stateless).
 - Toggle via console (onglet Scheduler › MicroVMs) ou `POST /api/projects/:name/scale2zero`.
-- ⚠️ **Ne pas activer** sur un service devant tourner en continu (ex. Lago : clock de facturation).
+- Snapshot Firecracker v1.18 : fichier mémoire = taille RAM du VM (forge 2 Go) sur disque ; restore ~175ms mesuré. Validé sur forge (registry) : ~1.76 Go RAM récupérés, réveil HTTP 200 en ~690ms, données intactes.
+- ⚠️ **Ne JAMAIS activer sur Lago** (le clock de facturation doit tourner en continu ; un VM en pause ne fait pas tourner son cron).
 
 ### 4.3 Control plane → data plane edge (routage CF)
 - Le scheduler (console) calcule un **score par provider** : `0.4·(wake/slo) + 0.4·(cost/budget) + 0.2·(1−sla)` → argmin.

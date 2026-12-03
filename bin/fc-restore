@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+# fc-restore <name> — resume a microVM from a Firecracker snapshot (fast ~200ms,
+# preserves full memory + disk state). Reuses the same TAP/slot/IP and rootfs.
+set -euo pipefail
+
+NAME="${1:?usage: fc-restore <name>}"
+VMDIR="/opt/firecracker/vms/$NAME"
+[ -f "$VMDIR/snap.state" ] || { echo "ERROR: no snapshot for '$NAME'" >&2; exit 1; }
+
+SLOT=$(python3 -c "import json;print(json.load(open('$VMDIR/meta.json'))['slot'])")
+TAP="tap$SLOT"
+HOST_IP="172.16.$SLOT.1"
+
+# Recreate the TAP if it disappeared (host reboot etc.)
+if ! ip link show "$TAP" &>/dev/null; then
+  ip tuntap add dev "$TAP" mode tap
+  ip addr add "${HOST_IP}/30" dev "$TAP"
+  ip link set "$TAP" up
+fi
+
+SOCK="$VMDIR/fc.sock"
+rm -f "$SOCK"
+firecracker --api-sock "$SOCK" > "$VMDIR/fc.log" 2>&1 &
+NEWPID=$!
+
+# wait for the api socket
+for i in $(seq 1 60); do [ -S "$SOCK" ] && break; sleep 0.05; done
+
+curl -s --unix-socket "$SOCK" -H 'Content-Type: application/json' \
+  -X PUT "http://localhost/snapshot/load" -d "{
+  \"snapshot_path\": \"$VMDIR/snap.state\",
+  \"mem_backend\": { \"backend_type\": \"File\", \"backend_path\": \"$VMDIR/snap.mem\" },
+  \"resume_vm\": true
+}" >/dev/null
+
+# persist new pid
+python3 -c "import json;p='$VMDIR/meta.json';d=json.load(open(p));d['pid']=$NEWPID;json.dump(d,open(p,'w'))"
+rm -f "$VMDIR/.snapshotted"
+echo "[fc-restore] OK: $NAME resumed (pid $NEWPID) @ 172.16.$SLOT.2"

@@ -307,17 +307,35 @@ class Handler(BaseHTTPRequestHandler):
             pfile = f"{PROJ_DIR}/{name}/project.json"
             if not os.path.isfile(pfile):
                 self._send(404, {"error": "project not found"}); return
-            # Same as deploy
-            self.path = f"/v1/projects/{name}/deploy"
-            self.do_POST()
+            if os.path.isfile(f"{VM_DIR}/{name}/snap.state"):
+                # resume from snapshot
+                r = subprocess.run(["/opt/firecracker/bin/fc-restore", name],
+                                   capture_output=True, text=True, timeout=90)
+                try:
+                    p = json.loads(open(pfile).read())
+                    meta = json.loads(open(f"{VM_DIR}/{name}/meta.json").read())
+                    p["vm_ip"] = meta.get("guest_ip"); p["status"] = "running"
+                    with open(pfile, "w") as f: json.dump(p, f, indent=2)
+                    _caddy_rewrite()
+                except Exception: pass
+                self._send(200 if r.returncode == 0 else 500,
+                           {"woke": name, "mode": "restore", "out": (r.stdout or r.stderr)[:200]})
+            else:
+                # cold spawn (same as deploy)
+                self.path = f"/v1/projects/{name}/deploy"
+                self.do_POST()
 
         # ── POST /v1/projects/:name/sleep ──
         elif re.match(r'^/v1/projects/[a-z0-9-]+/sleep$', path):
             name = path.split("/")[3]
-            subprocess.run(["fc-kill", name], capture_output=True, timeout=15)
             pfile = f"{PROJ_DIR}/{name}/project.json"
+            p = json.loads(open(pfile).read()) if os.path.isfile(pfile) else {}
+            if p.get("snapshot"):
+                # stateful: pause + snapshot (preserve data + fast resume)
+                subprocess.run(["/opt/firecracker/bin/fc-snapshot", name], capture_output=True, timeout=90)
+            else:
+                subprocess.run(["fc-kill", name], capture_output=True, timeout=15)
             if os.path.isfile(pfile):
-                p = json.loads(open(pfile).read())
                 p["vm_ip"] = None; p["status"] = "stopped"
                 with open(pfile, "w") as f: json.dump(p, f, indent=2)
                 _caddy_rewrite()
