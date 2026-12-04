@@ -20,12 +20,16 @@ const CF_TOKEN   = process.env.CF_TOKEN   || "";
 const CF_ACCOUNT = process.env.CF_ACCOUNT || "8667562adcfc18e1a0bdc6cf3c41b63f";
 const CF_KV_NS   = process.env.CF_KV_NS   || "e02cbd993aa14257bd52597ee7d6c554";
 const FLY_TOKEN  = process.env.FLY_TOKEN  || "";
+const SVC_TOKEN  = process.env.O3C_SERVICE_TOKEN || "";  // machine auth for the Clerk-guarded console
 
 // ── REST helper ───────────────────────────────────────────────────────────────
 async function api(method, path, body) {
+  const headers = {};
+  if (body) headers["Content-Type"] = "application/json";
+  if (SVC_TOKEN) headers["X-O3C-Service-Token"] = SVC_TOKEN;
   const res = await fetch(`${BASE}${path}`, {
     method,
-    headers: body ? { "Content-Type": "application/json" } : {},
+    headers,
     body: body ? JSON.stringify(body) : undefined,
   });
   const text = await res.text();
