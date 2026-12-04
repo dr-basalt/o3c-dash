@@ -14,6 +14,7 @@ Env vars:
   PORT                 8080
 """
 import os, json, httpx
+import s3store
 from fastapi import FastAPI, HTTPException, BackgroundTasks, Request
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse, JSONResponse
@@ -105,12 +106,23 @@ async def _post(url: str, **kw):
         return r.json()
 
 def _load_sched() -> dict:
+    # Durability: local file first; else restore from S3 (survives microVM respawn).
     if SCHED_FILE.exists():
         return json.loads(SCHED_FILE.read_text())
+    try:
+        blob = s3store.get_bytes()
+        if blob:
+            data = json.loads(blob)
+            SCHED_FILE.write_text(json.dumps(data, indent=2))
+            return data
+    except Exception:
+        pass
     return {"apps": [], "providers": DEFAULT_PROVIDERS}
 
 def _save_sched(data: dict):
-    SCHED_FILE.write_text(json.dumps(data, indent=2))
+    body = json.dumps(data, indent=2)
+    SCHED_FILE.write_text(body)
+    s3store.put_bytes(body.encode())   # best-effort durable backup (no-op if S3 unset)
 
 def _providers() -> list:
     return _load_sched().get("providers", DEFAULT_PROVIDERS)
