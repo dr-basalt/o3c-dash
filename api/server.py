@@ -91,12 +91,27 @@ def _load_sched() -> dict:
 def _save_sched(data: dict):
     SCHED_FILE.write_text(json.dumps(data, indent=2))
 
+def _providers() -> list:
+    return _load_sched().get("providers", DEFAULT_PROVIDERS)
+
+def _host_for(provider: Optional[str] = None) -> str:
+    """Resolve the microVM host-agent (fcpd) URL for a provider id.
+
+    Multi-host / k8s-independent: a provider may carry its own `host_api_url`
+    (e.g. a PVM cx host). Falls back to the env HOST_API (legacy single-host)
+    when the param is absent or the provider has no host_api_url set."""
+    if provider:
+        p = next((pp for pp in _providers() if pp.get("id") == provider), None)
+        if p and p.get("host_api_url"):
+            return str(p["host_api_url"]).rstrip("/")
+    return HOST_API
+
 # ─── VMs ────────────────────────────────────────────────────────────────────
 
 @app.get("/api/vms")
-async def list_vms():
+async def list_vms(provider: Optional[str] = None):
     try:
-        return await _get(f"{HOST_API}/vms")
+        return await _get(f"{_host_for(provider)}/vms")
     except Exception as e:
         raise HTTPException(502, f"microVM API unreachable: {e}")
 
@@ -109,33 +124,53 @@ class SpawnRequest(BaseModel):
     env: Optional[Dict[str, str]] = None
 
 @app.post("/api/vms")
-async def spawn_vm(req: SpawnRequest):
+async def spawn_vm(req: SpawnRequest, provider: Optional[str] = None):
     payload = {"name": req.name, "mem": req.mem, "cpu": req.cpu, "disk": req.disk}
     if req.base:
         payload["base"] = req.base
     if req.env:
         payload["env"] = req.env
     try:
-        return await _post(f"{HOST_API}/vms", json=payload)
+        return await _post(f"{_host_for(provider)}/vms", json=payload)
     except Exception as e:
         raise HTTPException(502, str(e))
 
 @app.delete("/api/vms/{vm_id}")
-async def kill_vm(vm_id: str):
+async def kill_vm(vm_id: str, provider: Optional[str] = None):
     try:
         async with httpx.AsyncClient(timeout=15) as c:
-            r = await c.delete(f"{HOST_API}/vms/{vm_id}")
+            r = await c.delete(f"{_host_for(provider)}/vms/{vm_id}")
             r.raise_for_status()
             return r.json()
     except Exception as e:
         raise HTTPException(502, str(e))
 
 @app.get("/api/host")
-async def host_status():
+async def host_status(provider: Optional[str] = None):
     try:
-        return await _get(f"{HOST_API}/v1/healthz")
+        return await _get(f"{_host_for(provider)}/v1/healthz")
     except Exception as e:
         raise HTTPException(502, str(e))
+
+@app.get("/api/hosts")
+async def list_hosts():
+    """MicroVM backend hosts (providers carrying a host_api_url) + live health.
+    This is what makes the console multi-host / k8s-independent: each PVM host is
+    a drivable backend, addressed by provider id (see ?provider= on /api/vms…)."""
+    out = []
+    for p in _providers():
+        url = p.get("host_api_url") or (HOST_API if p.get("id") == "ouiheberg" else "")
+        if not url:
+            continue
+        entry = {"provider": p["id"], "name": p.get("name"), "type": p.get("type"),
+                 "region": p.get("region"), "host_api_url": url.rstrip("/"), "ok": False}
+        try:
+            entry["health"] = await _get(f"{url.rstrip('/')}/v1/healthz")
+            entry["ok"] = True
+        except Exception as e:
+            entry["error"] = str(e)[:200]
+        out.append(entry)
+    return {"hosts": out}
 
 # ─── Projects (register + deploy, creates Caddy route automatically) ─────────
 
@@ -149,14 +184,14 @@ class RegisterProjectReq(BaseModel):
     env: Optional[Dict[str, str]] = None
 
 @app.get("/api/projects")
-async def list_projects():
+async def list_projects(provider: Optional[str] = None):
     try:
-        return await _get(f"{HOST_API}/v1/projects")
+        return await _get(f"{_host_for(provider)}/v1/projects")
     except Exception as e:
         raise HTTPException(502, str(e))
 
 @app.post("/api/projects")
-async def register_project(req: RegisterProjectReq):
+async def register_project(req: RegisterProjectReq, provider: Optional[str] = None):
     payload = {
         "name": req.name, "port": req.port,
         "github_url": req.github_url or "",
@@ -170,25 +205,25 @@ async def register_project(req: RegisterProjectReq):
     if env:
         payload["env"] = env
     try:
-        return await _post(f"{HOST_API}/v1/projects", json=payload)
+        return await _post(f"{_host_for(provider)}/v1/projects", json=payload)
     except Exception as e:
         raise HTTPException(502, str(e))
 
 @app.post("/api/projects/{name}/deploy")
-async def deploy_project(name: str):
+async def deploy_project(name: str, provider: Optional[str] = None):
     try:
         async with httpx.AsyncClient(timeout=150) as c:
-            r = await c.post(f"{HOST_API}/v1/projects/{name}/deploy", json={})
+            r = await c.post(f"{_host_for(provider)}/v1/projects/{name}/deploy", json={})
             r.raise_for_status()
             return r.json()
     except Exception as e:
         raise HTTPException(502, str(e))
 
 @app.post("/api/projects/{name}/sleep")
-async def sleep_project(name: str):
+async def sleep_project(name: str, provider: Optional[str] = None):
     try:
         async with httpx.AsyncClient(timeout=30) as c:
-            r = await c.post(f"{HOST_API}/v1/projects/{name}/sleep", json={})
+            r = await c.post(f"{_host_for(provider)}/v1/projects/{name}/sleep", json={})
             r.raise_for_status()
             return r.json()
     except Exception as e:
@@ -199,33 +234,33 @@ class Scale2ZeroReq(BaseModel):
     idle_timeout_s: Optional[int] = None
 
 @app.post("/api/projects/{name}/scale2zero")
-async def scale2zero_project(name: str, req: Scale2ZeroReq):
+async def scale2zero_project(name: str, req: Scale2ZeroReq, provider: Optional[str] = None):
     payload = {"enabled": req.enabled}
     if req.idle_timeout_s is not None:
         payload["idle_timeout_s"] = req.idle_timeout_s
     try:
         async with httpx.AsyncClient(timeout=30) as c:
-            r = await c.post(f"{HOST_API}/v1/projects/{name}/scale2zero", json=payload)
+            r = await c.post(f"{_host_for(provider)}/v1/projects/{name}/scale2zero", json=payload)
             r.raise_for_status()
             return r.json()
     except Exception as e:
         raise HTTPException(502, str(e))
 
 @app.post("/api/projects/{name}/wake")
-async def wake_project(name: str):
+async def wake_project(name: str, provider: Optional[str] = None):
     try:
         async with httpx.AsyncClient(timeout=60) as c:
-            r = await c.post(f"{HOST_API}/v1/projects/{name}/wake", json={})
+            r = await c.post(f"{_host_for(provider)}/v1/projects/{name}/wake", json={})
             r.raise_for_status()
             return r.json()
     except Exception as e:
         raise HTTPException(502, str(e))
 
 @app.delete("/api/projects/{name}")
-async def delete_project(name: str):
+async def delete_project(name: str, provider: Optional[str] = None):
     try:
         async with httpx.AsyncClient(timeout=15) as c:
-            r = await c.delete(f"{HOST_API}/v1/projects/{name}")
+            r = await c.delete(f"{_host_for(provider)}/v1/projects/{name}")
             r.raise_for_status()
             return r.json()
     except Exception as e:
@@ -264,7 +299,7 @@ class PullImageReq(BaseModel):
     name: Optional[str] = None
 
 @app.post("/api/flyio/pull")
-async def pull_fly_image(req: PullImageReq):
+async def pull_fly_image(req: PullImageReq, provider: Optional[str] = None):
     name = req.name or req.image.split("/")[-1].split(":")[0]
     forge_host = FORGE.replace("https://", "").replace("http://", "")
     payload = {
@@ -277,7 +312,7 @@ async def pull_fly_image(req: PullImageReq):
     }
     try:
         async with httpx.AsyncClient(timeout=600) as c:
-            r = await c.post(f"{HOST_API}/v1/images/pull", json=payload)
+            r = await c.post(f"{_host_for(provider)}/v1/images/pull", json=payload)
             r.raise_for_status()
             return r.json()
     except Exception as e:
@@ -453,6 +488,7 @@ class ProviderConfig(BaseModel):
     priority: int = 99
     active: bool = False
     note: str = ""
+    host_api_url: str = ""   # microVM host-agent (fcpd) URL for this provider; "" = legacy HOST_API
 
 @app.post("/api/scheduler/providers")
 async def upsert_provider(req: ProviderConfig):
