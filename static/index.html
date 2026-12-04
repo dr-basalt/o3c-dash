@@ -21,11 +21,15 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
   <!-- Clerk auth gate (reuses the org Clerk instance — same as chat/platform). -->
+  <!-- Defer Alpine until the token-attaching fetch wrapper is installed, so the
+       first KPI fetches carry the Clerk token (no more empty-KPIs-until-reload). -->
+  <script>window.deferLoadingAlpine = function (startAlpine) { window.__o3cStartAlpine = startAlpine; };</script>
   <script>
   (async () => {
+    const boot = () => { try { window.__o3cStartAlpine && window.__o3cStartAlpine(); } catch (e) {} };
     try {
       const cfg = await (await fetch('/api/public-config')).json();
-      if (!cfg || !cfg.auth_enabled || !cfg.clerk_publishable_key) return; // auth off → no gate
+      if (!cfg || !cfg.auth_enabled || !cfg.clerk_publishable_key) { boot(); return; } // auth off → boot app
       document.documentElement.style.visibility = 'hidden';
       await new Promise((res, rej) => {
         const s = document.createElement('script');
@@ -36,7 +40,7 @@
         document.head.appendChild(s);
       });
       await window.Clerk.load();
-      if (!window.Clerk.user) { window.Clerk.redirectToSignIn(); return; }
+      if (!window.Clerk.user) { window.Clerk.redirectToSignIn(); return; } // navigates away
       // attach Clerk session token to every /api call
       const orig = window.fetch.bind(window);
       window.fetch = async (input, init = {}) => {
@@ -48,7 +52,8 @@
         return orig(input, init);
       };
       document.documentElement.style.visibility = '';
-    } catch (e) { console.error('o3c auth init failed', e); document.documentElement.style.visibility = ''; }
+      boot(); // start Alpine only now that the token wrapper is installed
+    } catch (e) { console.error('o3c auth init failed', e); document.documentElement.style.visibility = ''; boot(); }
   })();
   </script>
   <style>
