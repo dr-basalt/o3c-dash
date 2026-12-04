@@ -16,7 +16,7 @@ Env vars:
 import os, json, httpx
 from fastapi import FastAPI, HTTPException, BackgroundTasks, Request
 from fastapi.staticfiles import StaticFiles
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel
 from typing import Optional, Dict, Any, List
 from pathlib import Path
@@ -65,6 +65,27 @@ DEFAULT_PROVIDERS = [
 ]
 
 app = FastAPI(title="o3c Control Plane", version="2.0.0")
+
+# ─── Clerk auth guard (reuses the org Clerk instance — same as chat/platform) ──
+from auth import verify_request, is_public, AUTH_ENABLED, CLERK_ISSUER, CLERK_PUBLISHABLE_KEY
+
+@app.middleware("http")
+async def _clerk_guard(request: Request, call_next):
+    """Protect /api/* with Clerk session JWT (or service token). The SPA shell and
+    /api/public-config stay public so the browser can boot Clerk and sign in."""
+    path = request.url.path
+    if AUTH_ENABLED and path.startswith("/api/") and not is_public(path):
+        try:
+            request.state.user = verify_request(request)
+        except HTTPException as e:
+            return JSONResponse({"error": e.detail}, status_code=e.status_code)
+    return await call_next(request)
+
+@app.get("/api/public-config")
+async def public_config():
+    """Public bootstrap config for the SPA (publishable key is public by design)."""
+    return {"clerk_publishable_key": CLERK_PUBLISHABLE_KEY,
+            "clerk_issuer": CLERK_ISSUER, "auth_enabled": AUTH_ENABLED}
 
 # ─── helpers ────────────────────────────────────────────────────────────────
 
