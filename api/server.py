@@ -426,6 +426,70 @@ async def flyio_list(req: FlyListReq):
     except Exception as e:
         raise HTTPException(502, str(e))
 
+# ─── Fly.io → microVM migration (choose the target provider) ──────────────────
+
+class MigrateFlyReq(BaseModel):
+    app: str                           # Fly app name
+    provider: str                      # target microvm provider id (e.g. pvm-hetzner)
+    image: Optional[str] = None        # default: resolved from the Fly machine config
+    port: int = 8080
+    mem_mb: int = 512
+    vcpu: int = 1
+    env: Optional[Dict[str, str]] = None   # Fly SECRETS to re-provide (write-only on Fly → not auto-migratable)
+
+@app.post("/api/migrate/flyio")
+async def migrate_flyio(req: MigrateFlyReq):
+    """Migrate a Fly.io app to a microVM on the CHOSEN provider: pull image → rootfs →
+    register project → deploy. Stops BEFORE DNS cutover / `fly scale 0` — those are
+    deliberate gated steps you run once the microVM is verified."""
+    host = _host_for(req.provider)
+    image = req.image
+    forge_host = FORGE.replace("https://", "").replace("http://", "")
+    steps = {}
+    last = "resolve-image"
+    try:
+        async with httpx.AsyncClient(timeout=900) as c:
+            # 0. read the Fly machine config: resolve the deployed image tag (Fly tags
+            #    images deployment-<id>, not :latest) + carry the non-secret env.
+            cfg_env = {}
+            m = await c.get(f"https://api.machines.dev/v1/apps/{req.app}/machines",
+                            headers={"Authorization": f"Bearer {FLY_TOKEN}"})
+            ml = m.json() if m.status_code == 200 else []
+            if isinstance(ml, list) and ml:
+                cfg = ml[0].get("config") or {}
+                if not image:
+                    image = cfg.get("image") or ""
+                cfg_env = cfg.get("env") or {}
+            steps["image"] = image
+            if not image:
+                raise HTTPException(422, f"could not resolve image for '{req.app}'; pass 'image' (registry.fly.io/{req.app}:deployment-…)")
+            # env = Fly non-secret config env + caller-provided secrets (Fly secrets are write-only).
+            env = dict(cfg_env); env.update(req.env or {})
+            # 1. pull the Fly image → rootfs on the target host (skopeo login w/ Fly token)
+            last = "pull"
+            r = await c.post(f"{host}/v1/images/pull", json={
+                "fly_token": FLY_TOKEN, "image": image, "name": req.app,
+                "forge_url": forge_host, "forge_user": FORGE_USER, "forge_token": FORGE_TOKEN})
+            r.raise_for_status(); steps["pull"] = r.json()
+            # 2. register the project (machine sizing); deploy auto-resolves the pulled rootfs by name
+            last = "register"
+            mt = f"[resources]\nvcpu={req.vcpu}\nmemory_mb={req.mem_mb}\n[run]\nport={req.port}\n"
+            r = await c.post(f"{host}/v1/projects",
+                             json={"name": req.app, "port": req.port, "machine_toml": mt, "env": env})
+            r.raise_for_status(); steps["register"] = r.json()
+            # 3. deploy → spawn the microVM booting the migrated image
+            last = "deploy"
+            r = await c.post(f"{host}/v1/projects/{req.app}/deploy", json={})
+            r.raise_for_status(); steps["deploy"] = r.json()
+    except Exception as e:
+        raise HTTPException(502, f"migrate '{req.app}' failed at {last}: {e}")
+    vm = (steps.get("deploy") or {}).get("vm") or {}
+    return {"migrated": req.app, "provider": req.provider,
+            "vm_ip": vm.get("guest_ip"), "boot_ms": vm.get("boot_ms"),
+            "verify": f"curl http://{vm.get('guest_ip')}:{req.port} (depuis l'hôte/tunnel)",
+            "next_gated_steps": ["DNS cutover (Cloudflare A → provider IP)", "fly apps suspend / scale 0"],
+            "steps": steps}
+
 # ─── Koyeb proxy ─────────────────────────────────────────────────────────────
 
 class KoyebListReq(BaseModel):
