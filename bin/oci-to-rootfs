@@ -83,10 +83,14 @@ mount -t proc none "$WORKDIR/rootfs/proc" 2>/dev/null || true
 mount --bind /dev "$WORKDIR/rootfs/dev" 2>/dev/null || true
 cp /etc/resolv.conf "$WORKDIR/rootfs/etc/resolv.conf" 2>/dev/null || true
 if [ -x "$WORKDIR/rootfs/sbin/apk" ]; then
-  chroot "$WORKDIR/rootfs" /bin/sh -c '/sbin/apk add --no-cache openssh && ssh-keygen -A' 2>&1 || true
+  chroot "$WORKDIR/rootfs" /bin/sh -c '/sbin/apk add --no-cache openssh iproute2 && ssh-keygen -A' 2>&1 || true
 elif [ -x "$WORKDIR/rootfs/usr/bin/apt-get" ]; then
+  # apt-get update first: a pulled OCI base (e.g. ubuntu:24.04) ships with an EMPTY
+  # package index, so a bare `install` fails ("Unable to locate package") and — being
+  # masked by `|| true` — silently yields a rootfs with no sshd. iproute2 provides the
+  # `ip` the generated /sbin/init needs for gateway detection.
   chroot "$WORKDIR/rootfs" /bin/sh -c \
-    'DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends openssh-server 2>&1 && ssh-keygen -A' 2>&1 || true
+    'DEBIAN_FRONTEND=noninteractive apt-get update 2>&1 && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends openssh-server iproute2 2>&1 && ssh-keygen -A' 2>&1 || true
 fi
 umount "$WORKDIR/rootfs/proc" 2>/dev/null || true
 umount -l "$WORKDIR/rootfs/dev" 2>/dev/null || true
