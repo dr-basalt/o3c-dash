@@ -3,7 +3,7 @@
 Routes: fc-spawn/kill/list wraps + projects + Caddy routing + image pull + env injection
 """
 import json, os, subprocess, shlex, threading, tomllib, re
-from http.server import HTTPServer, BaseHTTPRequestHandler
+from http.server import HTTPServer, ThreadingHTTPServer, BaseHTTPRequestHandler
 from urllib.parse import urlparse
 from pathlib import Path
 
@@ -497,8 +497,10 @@ class Handler(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
-    srv = HTTPServer(("0.0.0.0", PORT), Handler)
-    print(f"fcpd 0.3 on 0.0.0.0:{PORT} | domain={DOMAIN}", flush=True)
+    # Threaded: a slow handler (fc-spawn/SSH-wait/oci pull) must not freeze the whole
+    # API — a single-threaded server hung the console's host view (empty VMs/RAM).
+    srv = ThreadingHTTPServer(("0.0.0.0", PORT), Handler)
+    print(f"fcpd 0.3 (threaded) on 0.0.0.0:{PORT} | domain={DOMAIN}", flush=True)
     try:
         srv.serve_forever()
     except KeyboardInterrupt:
