@@ -27,20 +27,41 @@
   <script>
   (async () => {
     const boot = () => { try { window.__o3cStartAlpine && window.__o3cStartAlpine(); } catch (e) {} };
+    const stage = (s) => { window.__o3cStage = s; };
+    const banner = (msg, color) => {
+      try {
+        let b = document.getElementById('o3c-auth-banner');
+        if (!b) { b = document.createElement('div'); b.id = 'o3c-auth-banner';
+          b.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:99999;font:12px/1.5 ui-monospace,monospace;padding:10px 14px;white-space:pre-wrap;color:#fff';
+          document.body.appendChild(b); }
+        b.style.background = color || '#7f1d1d';
+        b.textContent = msg;
+      } catch (e) {}
+    };
     try {
+      stage('fetch-public-config');
       const cfg = await (await fetch('/api/public-config')).json();
       if (!cfg || !cfg.auth_enabled || !cfg.clerk_publishable_key) { boot(); return; } // auth off → boot app
       document.documentElement.style.visibility = 'hidden';
+      stage('load-clerk-js');
       await new Promise((res, rej) => {
         const s = document.createElement('script');
         s.src = cfg.clerk_issuer + '/npm/@clerk/clerk-js@5/dist/clerk.browser.js';
         s.setAttribute('data-clerk-publishable-key', cfg.clerk_publishable_key);
         s.async = true; s.crossOrigin = 'anonymous';
-        s.onload = res; s.onerror = rej;
+        s.onload = res; s.onerror = () => rej(new Error('clerk.browser.js failed to load from ' + s.src));
         document.head.appendChild(s);
       });
+      stage('clerk.load');
       await window.Clerk.load();
-      if (!window.Clerk.user) { window.Clerk.redirectToSignIn(); return; } // navigates away
+      stage('get-user');
+      if (!window.Clerk.user) {
+        document.documentElement.style.visibility = '';
+        banner('[o3c auth] Chargé mais AUCUNE session Clerk sur ce domaine (' + location.host + ').\nClerk.load() OK, Clerk.user = null → le domaine n\'a probablement pas de session partagée.\nRedirection vers la connexion…', '#92400e');
+        setTimeout(() => { try { window.Clerk.redirectToSignIn(); } catch (e) { banner('[o3c auth] redirectToSignIn a échoué: ' + (e && e.message || e), '#7f1d1d'); } }, 2500);
+        return;
+      }
+      window.__o3cClerkUser = window.Clerk.user; // exposed to the Alpine user menu
       // attach Clerk session token to every /api call
       const orig = window.fetch.bind(window);
       window.fetch = async (input, init = {}) => {
@@ -53,7 +74,12 @@
       };
       document.documentElement.style.visibility = '';
       boot(); // start Alpine only now that the token wrapper is installed
-    } catch (e) { console.error('o3c auth init failed', e); document.documentElement.style.visibility = ''; boot(); }
+    } catch (e) {
+      console.error('o3c auth init failed @', window.__o3cStage, e);
+      document.documentElement.style.visibility = '';
+      banner('[o3c auth] ÉCHEC à l\'étape « ' + (window.__o3cStage || '?') + ' » : ' + (e && e.message ? e.message : String(e)), '#7f1d1d');
+      boot();
+    }
   })();
   </script>
   <style>
@@ -190,13 +216,51 @@
     </nav>
 
     <div class="p-3 border-t border-dark-border space-y-2">
-      <div class="flex items-center gap-2 text-xs text-dark-muted">
+      <div class="flex items-center gap-2 text-xs text-dark-muted px-1">
         <div class="w-2 h-2 rounded-full flex-shrink-0" :class="hostOnline?'bg-emerald-400':'bg-red-400 pulse'"></div>
-        <span x-text="hostOnline?'ouiheberg · en ligne':'hôte inaccessible'"></span>
+        <span x-text="hostOnline?'en ligne':'hôte inaccessible'"></span>
       </div>
-      <div x-show="ghUser" class="flex items-center gap-2">
+      <div x-show="ghUser" class="flex items-center gap-2 px-1">
         <img :src="ghUser?.avatar_url" class="w-4 h-4 rounded-full flex-shrink-0" />
         <span class="text-xs text-o3c-300 truncate" x-text="ghUser?.login"></span>
+      </div>
+
+      <!-- User menu — paramètres / abonnement / documentation / compte -->
+      <div class="relative" @keydown.escape.window="userMenuOpen=false">
+        <button @click="userMenuOpen=!userMenuOpen"
+          class="w-full flex items-center gap-2.5 rounded-lg hover:bg-dark-panel p-1.5 transition-colors"
+          :class="userMenuOpen?'bg-dark-panel':''">
+          <span class="w-7 h-7 rounded-full bg-gradient-to-br from-o3c-400 to-o3c-600 flex items-center justify-center flex-shrink-0">
+            <svg class="w-4 h-4 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>
+          </span>
+          <span class="text-sm text-white truncate flex-1 text-left" x-text="clerkUser?.primaryEmailAddress?.emailAddress || clerkUser?.fullName || 'Compte'"></span>
+          <svg class="w-3.5 h-3.5 text-dark-muted flex-shrink-0 transition-transform" :class="userMenuOpen?'rotate-180':''" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 15l7-7 7 7"/></svg>
+        </button>
+        <div x-show="userMenuOpen" x-cloak x-transition.opacity.scale.origin.bottom
+          @click.outside="userMenuOpen=false"
+          class="absolute left-0 right-0 bottom-full mb-2 bg-dark-panel border border-dark-border rounded-xl shadow-2xl py-1 z-50">
+          <div class="px-3 py-2.5 border-b border-dark-border">
+            <div class="text-sm font-medium text-white truncate" x-text="clerkUser?.fullName || clerkUser?.primaryEmailAddress?.emailAddress || 'Compte o3c'"></div>
+            <div class="text-xs text-dark-muted truncate">Console o3c</div>
+          </div>
+          <button @click="userMenuOpen=false; openProfile()" class="w-full flex items-center gap-2.5 px-3 py-2 text-sm text-white/90 hover:bg-dark-surface transition-colors text-left">
+            <svg class="w-4 h-4 text-dark-muted flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+            Paramètres du compte
+          </button>
+          <button @click="userMenuOpen=false; openBilling()" class="w-full flex items-center gap-2.5 px-3 py-2 text-sm text-white/90 hover:bg-dark-surface transition-colors text-left">
+            <svg class="w-4 h-4 text-dark-muted flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"/></svg>
+            Abonnement
+          </button>
+          <button @click="userMenuOpen=false; go('mcp')" class="w-full flex items-center gap-2.5 px-3 py-2 text-sm text-white/90 hover:bg-dark-surface transition-colors text-left">
+            <svg class="w-4 h-4 text-dark-muted flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>
+            Documentation
+          </button>
+          <div class="border-t border-dark-border my-1"></div>
+          <button @click="userMenuOpen=false; doSignOut()" class="w-full flex items-center gap-2.5 px-3 py-2 text-sm text-red-400 hover:bg-red-500/10 transition-colors text-left">
+            <svg class="w-4 h-4 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/></svg>
+            Déconnexion
+          </button>
+        </div>
       </div>
     </div>
   </aside>
@@ -1142,6 +1206,9 @@ Rends compte de chaque étape.</pre>
 <script>
 function app(){return{
   page:'overview', sidebarOpen:false,
+  clerkUser:null, userMenuOpen:false,
+  billingUrl:'https://chat.ori3com.cloud',
+  accountUrl:'https://accounts.ori3com.cloud',
   vms:[], images:[], hostData:null, hostOnline:false, hostInfo:'',
   loadingVMs:false, loadingImages:false,
   showSpawnModal:false,
@@ -1201,6 +1268,9 @@ function app(){return{
   },
 
   go(p){this.page=p;this.sidebarOpen=false},
+  openProfile(){ try{ if(window.Clerk&&window.Clerk.openUserProfile){window.Clerk.openUserProfile();return;} }catch(e){}; window.open(this.accountUrl+'/user','_blank','noopener'); },
+  openBilling(){ window.open(this.billingUrl,'_blank','noopener'); },
+  doSignOut(){ try{ if(window.Clerk&&window.Clerk.signOut){window.Clerk.signOut({redirectUrl:'/'});return;} }catch(e){}; window.open(this.accountUrl,'_blank','noopener'); },
   async loadMcp(){
     if(this.mcpManifest) return;
     try{ this.mcpManifest = await (await fetch('/api/mcp/manifest')).json(); }
@@ -1208,6 +1278,7 @@ function app(){return{
   },
 
   async init(){
+    this.clerkUser = window.__o3cClerkUser || (window.Clerk && window.Clerk.user) || null;
     this.ghToken=localStorage.getItem('o3c_gh_token')||'';
     this.cfAccount=localStorage.getItem('o3c_cf_account')||'8667562adcfc18e1a0bdc6cf3c41b63f';
     this.cfKvNs=localStorage.getItem('o3c_cf_kv_ns')||'e02cbd993aa14257bd52597ee7d6c554';
