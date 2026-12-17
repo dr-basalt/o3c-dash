@@ -163,7 +163,7 @@
       <a class="nav-link" :class="{'active':page==='overview'}" @click="go('overview')">
         <svg class="w-4 h-4 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/></svg>Vue d'ensemble
       </a>
-      <a class="nav-link" :class="{'active':page==='servers'}" @click="go('servers')">
+      <a class="nav-link" :class="{'active':page==='servers'}" @click="go('servers');loadHosts()">
         <svg class="w-4 h-4 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 12h14M5 12a2 2 0 110-4h14a2 2 0 110 4M5 12v6a2 2 0 002 2h10a2 2 0 002-2v-6M8 16h.01"/></svg>
         Serveurs
       </a>
@@ -302,6 +302,25 @@
           <div class="stat-card"><div class="text-dark-muted text-xs font-medium uppercase tracking-wide">Région</div><div class="text-xl lg:text-2xl font-bold text-white">FSN1</div><div class="text-xs text-dark-muted">Hetzner · ouiheberg</div></div>
         </div>
         <div class="card mb-4">
+          <div class="flex items-center justify-between mb-3">
+            <h2 class="text-sm font-semibold text-white">Capacité backplane (multi-hôte)</h2>
+            <button class="btn-ghost text-xs py-1 px-2" @click="loadHosts()"><span x-text="hostsLoading?'…':'↻'"></span></button>
+          </div>
+          <div x-show="hosts.length===0" class="text-xs text-dark-muted">—</div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-3">
+            <template x-for="h in hosts" :key="h.provider">
+              <div class="flex items-center gap-3">
+                <span class="w-2 h-2 rounded-full flex-shrink-0" :class="h.ok?'bg-emerald-400':'bg-red-400'"></span>
+                <div class="flex-1 min-w-0">
+                  <div class="flex items-center justify-between text-xs gap-2"><span class="text-white truncate" x-text="h.name"></span><span class="text-dark-muted flex-shrink-0" x-show="h.health && h.health.mem_total_mib" x-text="(h.health?.mem_available_mib)+' / '+(h.health?.mem_total_mib)+' MiB dispo'"></span></div>
+                  <div class="w-full h-1.5 bg-dark-panel rounded mt-1 overflow-hidden" x-show="h.health && h.health.mem_total_mib"><div class="h-full" :class="(1-(h.health?.mem_available_mib||0)/(h.health?.mem_total_mib||1))>0.85?'bg-red-400':'bg-o3c-400'" :style="'width:'+Math.round((1-(h.health?.mem_available_mib||0)/(h.health?.mem_total_mib||1))*100)+'%'"></div></div>
+                  <div class="text-[10px] text-red-400" x-show="!h.ok" x-text="h.error||'injoignable'"></div>
+                </div>
+              </div>
+            </template>
+          </div>
+        </div>
+        <div class="card mb-4">
           <div class="flex items-center justify-between mb-4">
             <h2 class="text-sm font-semibold text-white">Machines récentes</h2>
             <button class="text-xs text-o3c-300 hover:text-o3c-200" @click="go('machines');loadVMs()">Voir tout →</button>
@@ -321,6 +340,36 @@
 
       <!-- SERVEURS (multi-provider provisioning) -->
       <div x-show="page==='servers'" x-cloak>
+        <div class="card mb-4">
+          <div class="flex items-center justify-between mb-3">
+            <h2 class="text-sm font-semibold text-white">Hôtes du backplane — capacité live</h2>
+            <button class="btn-ghost text-xs py-1 px-2" @click="loadHosts()"><span x-text="hostsLoading?'…':'↻ Rafraîchir'"></span></button>
+          </div>
+          <div x-show="hosts.length===0" class="text-xs text-dark-muted">Chargement des hôtes…</div>
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-3">
+            <template x-for="h in hosts" :key="h.provider">
+              <div class="border border-dark-border rounded-lg p-3 bg-dark-surface">
+                <div class="flex items-center justify-between">
+                  <div class="text-sm font-medium text-white" x-text="h.name+'  ('+h.provider+')'"></div>
+                  <span class="w-2 h-2 rounded-full flex-shrink-0" :class="h.ok?'bg-emerald-400':'bg-red-400'"></span>
+                </div>
+                <template x-if="h.health && h.health.mem_total_mib">
+                  <div class="mt-2 text-xs text-dark-muted">
+                    <div class="flex items-center justify-between"><span>RAM</span><span class="text-white" x-text="(h.health.mem_total_mib-h.health.mem_available_mib)+' / '+h.health.mem_total_mib+' MiB · '+h.health.mem_available_mib+' dispo'"></span></div>
+                    <div class="w-full h-1.5 bg-dark-panel rounded mt-1 overflow-hidden"><div class="h-full" :class="(1-h.health.mem_available_mib/h.health.mem_total_mib)>0.85?'bg-red-400':'bg-o3c-400'" :style="'width:'+Math.round((1-h.health.mem_available_mib/h.health.mem_total_mib)*100)+'%'"></div></div>
+                    <div class="flex items-center gap-3 mt-2 flex-wrap">
+                      <span x-text="h.region"></span>
+                      <span x-text="(h.health.projects||0)+' projets'"></span>
+                      <span x-show="h.health.swap_total_mib" x-text="'swap '+(h.health.swap_total_mib-h.health.swap_free_mib)+'/'+h.health.swap_total_mib" class="text-amber-400/80"></span>
+                      <span x-show="h.health.ksm" class="text-o3c-300">ksm</span>
+                    </div>
+                  </div>
+                </template>
+                <div x-show="!h.ok" class="mt-1 text-xs text-red-400" x-text="h.error||'injoignable'"></div>
+              </div>
+            </template>
+          </div>
+        </div>
         <div class="card mb-4">
           <div class="flex items-center justify-between mb-1">
             <h2 class="text-sm font-semibold text-white">Provisionner un serveur</h2>
@@ -1262,6 +1311,7 @@ function app(){return{
   billingUrl:'https://chat.ori3com.cloud',
   accountUrl:'https://accounts.ori3com.cloud',
   vms:[], images:[], hostData:null, hostOnline:false, hostInfo:'',
+  hosts:[], hostsLoading:false,
   loadingVMs:false, loadingImages:false,
   showSpawnModal:false,
   spawn:{name:'',mem:256,cpu:1,disk:2,base:'',migrateNote:'',envVars:[]},
@@ -1343,7 +1393,7 @@ function app(){return{
     this.cfAccount=localStorage.getItem('o3c_cf_account')||'8667562adcfc18e1a0bdc6cf3c41b63f';
     this.cfKvNs=localStorage.getItem('o3c_cf_kv_ns')||'e02cbd993aa14257bd52597ee7d6c554';
     this.cfToken=localStorage.getItem('o3c_cf_token')||'';
-    await Promise.all([this.loadVMs(),this.loadImages(),this.loadHost()]);
+    await Promise.all([this.loadVMs(),this.loadImages(),this.loadHost(),this.loadHosts()]);
     if(this.ghToken){this.ghTokenInput=this.ghToken;await this.connectGitHub(true)}
     else if(!localStorage.getItem('o3c_gh_disconnected')){await this.useProvisionedGitHub()}
   },
@@ -1375,6 +1425,12 @@ function app(){return{
       const h=this.hostData||{};
       this.hostInfo=h.mem_total_mib?`RAM ${h.vm_rss_used_mib||0}/${h.mem_total_mib} MiB · KSM ${h.ksm?'on':'off'}`:'ouiheberg';}
     catch{this.hostOnline=false;this.hostInfo='';}
+  },
+  async loadHosts(){
+    this.hostsLoading=true;
+    try{const r=await fetch('/api/hosts');const d=await r.json();this.hosts=(d&&d.hosts)||[];}
+    catch(e){/* keep previous */}
+    this.hostsLoading=false;
   },
 
   totalMem(){return this.vms.filter(v=>v.status==='running').reduce((s,v)=>s+(v.mem_mib||v.memory||0),0)},
