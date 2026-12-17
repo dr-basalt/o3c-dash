@@ -35,7 +35,7 @@ def _lock_for(name):
 # ── project + VM helpers ──────────────────────────────────────────────────────
 
 def _project_for_host(host):
-    """Resolve project by first DNS label == project name."""
+    """Resolve project by first DNS label == project name, or by matching its hostname/urls."""
     host = (host or "").split(":")[0]
     label = host.split(".")[0]
     pf = f"{PROJ_DIR}/{label}/project.json"
@@ -43,7 +43,15 @@ def _project_for_host(host):
         try:
             return json.loads(open(pf).read())
         except Exception:
-            return None
+            pass
+    import glob
+    for f in glob.glob(f"{PROJ_DIR}/*/project.json"):
+        try:
+            pr = json.loads(open(f).read())
+            if pr.get("hostname") == host or host in (pr.get("urls") or []):
+                return pr
+        except Exception:
+            pass
     return None
 
 def _vm_meta(name):
