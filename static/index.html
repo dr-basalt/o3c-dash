@@ -163,10 +163,18 @@
       <a class="nav-link" :class="{'active':page==='overview'}" @click="go('overview')">
         <svg class="w-4 h-4 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/></svg>Vue d'ensemble
       </a>
+      <a class="nav-link" :class="{'active':page==='servers'}" @click="go('servers')">
+        <svg class="w-4 h-4 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 12h14M5 12a2 2 0 110-4h14a2 2 0 110 4M5 12v6a2 2 0 002 2h10a2 2 0 002-2v-6M8 16h.01"/></svg>
+        Serveurs
+      </a>
       <a class="nav-link" :class="{'active':page==='machines'}" @click="go('machines');loadVMs()">
         <svg class="w-4 h-4 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 3H5a2 2 0 00-2 2v4m6-6h10a2 2 0 012 2v4M9 3v18m0 0h10a2 2 0 002-2V9M9 21H5a2 2 0 01-2-2V9m0 0h18"/></svg>
-        Machines
+        MicroVM
         <span class="ml-auto text-xs bg-dark-panel px-1.5 py-0.5 rounded" x-text="vms.length||''"></span>
+      </a>
+      <a class="nav-link" :class="{'active':page==='microvps'}" @click="go('microvps')">
+        <svg class="w-4 h-4 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 7a2 2 0 012-2h14a2 2 0 012 2v3H3V7zM3 14a2 2 0 012-2h14a2 2 0 012 2v3a2 2 0 01-2 2H5a2 2 0 01-2-2v-3zM7 8h.01M7 16h.01"/></svg>
+        MicroVPS
       </a>
       <a class="nav-link" :class="{'active':page==='images'}" @click="go('images');loadImages()">
         <svg class="w-4 h-4 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4"/></svg>
@@ -308,6 +316,49 @@
             <div><div class="text-dark-muted text-xs mb-1">Disque libre</div><div class="text-white font-mono" x-text="hostData?.disk_free_gb?hostData.disk_free_gb+' GiB':'—'"></div></div>
           </div>
         </div>
+      </div>
+
+      <!-- SERVEURS (multi-provider provisioning) -->
+      <div x-show="page==='servers'" x-cloak>
+        <div class="card mb-4">
+          <div class="flex items-center justify-between mb-1">
+            <h2 class="text-sm font-semibold text-white">Provisionner un serveur</h2>
+            <span class="text-[10px] text-dark-muted">control plane · provider → serveur docker/microVM</span>
+          </div>
+          <p class="text-xs text-dark-muted mb-3">Choisis un provider. Le serveur produit devient une cible de déploiement (enregistrable dans render/Coolify). ⚠️ chaque provider a son <b>engagement minimum</b>.</p>
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-3">
+            <template x-for="p in schedProviders" :key="p.id">
+              <div class="border border-dark-border rounded-lg p-3 bg-dark-surface">
+                <div class="flex items-center justify-between">
+                  <div class="text-sm font-medium text-white" x-text="p.name"></div>
+                  <span class="text-[10px] px-1.5 py-0.5 rounded" :class="p.active?'bg-emerald-500/20 text-emerald-300':'bg-dark-panel text-dark-muted'" x-text="p.active?'actif':'inactif'"></span>
+                </div>
+                <div class="text-xs text-dark-muted mt-1" x-text="p.type+' · '+p.region+' · ~'+(p.cost_eur_s*3600).toFixed(4)+'€/h'"></div>
+                <div class="mt-2 text-xs flex items-center gap-2 flex-wrap">
+                  <span class="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300" x-text="'engagement : '+p.min_commitment+' ('+p.billing_granularity+')'"></span>
+                  <span x-show="p.k8s_join" class="px-1.5 py-0.5 rounded bg-o3c-500/20 text-o3c-200">k8s-managed possible (Cilium)</span>
+                </div>
+                <div class="mt-2 flex items-center gap-2">
+                  <button class="btn-primary text-xs py-1 px-2" @click="alert('Provisioning '+p.name+' ('+p.provisioner+') — adapter à implémenter (PRD §9.3-9.4). Engagement: '+p.min_commitment)">Provisionner (UI)</button>
+                  <code class="text-[10px] text-dark-muted" x-text="'headless: '+p.provisioner"></code>
+                </div>
+              </div>
+            </template>
+          </div>
+        </div>
+        <div class="card"><p class="text-xs text-dark-muted">Détails d'architecture : <code class="text-o3c-300">docs/PRD-o3c-platform-servers.md</code> (§3.1 Serveurs, §4 secrets vault OOB, §5 wal-s3, §6 aiguillage).</p></div>
+      </div>
+
+      <!-- MICROVPS (deployment targets) -->
+      <div x-show="page==='microvps'" x-cloak>
+        <div class="card mb-4">
+          <div class="flex items-center justify-between mb-1">
+            <h2 class="text-sm font-semibold text-white">MicroVPS — cibles de déploiement</h2>
+            <button class="btn-primary text-xs py-1 px-2" @click="alert('Créer un microVPS : provisionner via un provider (menu Serveurs) puis enregistrer comme serveur Coolify — PoC prouvé sur PVM Hetzner.')">Créer un microVPS</button>
+          </div>
+          <p class="text-xs text-dark-muted">VMs docker-capables provisionnées par <b>render/o3c (Coolify)</b> ou directement, sur de la vraie capacité (PVM Hetzner, cx…), état <b>S3/wal-s3</b>. Coolify y déploie les apps. <span class="text-emerald-300">PoC validé : microVPS Cloud-Hypervisor sur PVM Hetzner, déclaré serveur Coolify, app déployée dedans.</span></p>
+        </div>
+        <div class="card"><p class="text-xs text-dark-muted">Vue live des microVPS = via l'API Coolify (<code class="text-o3c-300">/api/v1/servers</code>) + registre console. Câblage data : PRD §3.3 / §6.</p></div>
       </div>
 
       <!-- MACHINES -->
@@ -1246,11 +1297,15 @@ function app(){return{
   projects:[], projLoading:false,
   schedApps:[], schedLoading:false, schedError:'',
   schedProviders:[
-    {id:'ouiheberg',name:'ouiheberg microVM',type:'microvm',region:'FSN1-DE',cost_eur_s:0.000002,wake_ms:280,availability:0.999,priority:1,active:true,note:'cloud privé'},
-    {id:'flyio',name:'Fly.io',type:'microvm',region:'cdg (Paris)',cost_eur_s:0.0000185,wake_ms:1500,availability:0.999,priority:2,active:false,note:''},
-    {id:'koyeb',name:'Koyeb',type:'container',region:'EU',cost_eur_s:0.0000120,wake_ms:2500,availability:0.998,priority:3,active:false,note:''},
-    {id:'k8s-hetzner',name:'K8s Hetzner',type:'k8s-pod',region:'FSN1-DE',cost_eur_s:0.0000045,wake_ms:8000,availability:0.9995,priority:4,active:false,note:'cluster existant'},
-    {id:'wasm-cf',name:'CF Workers',type:'wasm',region:'edge',cost_eur_s:0.0000005,wake_ms:50,availability:0.9999,priority:5,active:false,note:'burst seulement'},
+    {id:'ouiheberg',name:'ouiheberg microVM',type:'microvm',region:'FSN1-DE',cost_eur_s:0.000002,wake_ms:280,availability:0.999,priority:1,active:true,note:'cloud privé',billing_granularity:'mensuelle',min_commitment:'au mois',provisioner:'firecracker',k8s_join:false},
+    {id:'pvm-hetzner',name:'Hetzner cx (PVM)',type:'microvps',region:'FSN1-DE',cost_eur_s:0.0000033,wake_ms:2500,availability:0.999,priority:2,active:true,note:'CH microVM via PVM',billing_granularity:'horaire',min_commitment:"à l'heure",provisioner:'ch-spawn',k8s_join:true},
+    {id:'hetzner-cx',name:'Hetzner Cloud (cx)',type:'vps',region:'FSN1/NBG/HEL',cost_eur_s:0.0000040,wake_ms:0,availability:0.999,priority:3,active:false,note:'serveur cloud',billing_granularity:'horaire',min_commitment:"à l'heure",provisioner:'terraform',k8s_join:true},
+    {id:'exoscale',name:'Exoscale',type:'vps',region:'CH/DE',cost_eur_s:0.0000050,wake_ms:0,availability:0.999,priority:4,active:false,note:'',billing_granularity:'seconde',min_commitment:'à la seconde',provisioner:'terraform',k8s_join:true},
+    {id:'scaleway',name:'Scaleway',type:'vps',region:'PAR/AMS',cost_eur_s:0.0000045,wake_ms:0,availability:0.999,priority:5,active:false,note:'',billing_granularity:'minute/heure',min_commitment:'selon offre',provisioner:'terraform',k8s_join:true},
+    {id:'ovh',name:'OVHcloud',type:'vps',region:'GRA/SBG',cost_eur_s:0.0000042,wake_ms:0,availability:0.999,priority:6,active:false,note:'',billing_granularity:'horaire/mensuelle',min_commitment:"à l'heure",provisioner:'terraform',k8s_join:true},
+    {id:'flyio',name:'Fly.io',type:'microvm',region:'cdg (Paris)',cost_eur_s:0.0000185,wake_ms:1500,availability:0.999,priority:7,active:false,note:'',billing_granularity:'seconde',min_commitment:'à la seconde',provisioner:'flyctl',k8s_join:false},
+    {id:'k8s-hetzner',name:'K8s Hetzner (origin)',type:'k8s-pod',region:'FSN1-DE',cost_eur_s:0.0000045,wake_ms:8000,availability:0.9995,priority:8,active:false,note:'cluster existant · join Cilium',billing_granularity:'mensuelle',min_commitment:'au mois',provisioner:'cilium-join',k8s_join:true},
+    {id:'wasm-cf',name:'CF Workers',type:'wasm',region:'edge',cost_eur_s:0.0000005,wake_ms:50,availability:0.9999,priority:9,active:false,note:'burst seulement',billing_granularity:'requête',min_commitment:'aucun',provisioner:'wrangler',k8s_join:false},
   ],
   showAddApp:false, showAddProvider:false,
   newApp:{fqdn:'',providers:['ouiheberg'],slo_wake_ms:2000,slo_availability:0.99,budget_month_eur:5,current_provider:'',target_url:''},
@@ -1261,7 +1316,7 @@ function app(){return{
   cfSyncing:false, cfSyncError:'', cfSyncResult:'',
 
   pageTitle(){
-    const m={overview:"Vue d'ensemble",machines:'Machines',images:'Images OCI',
+    const m={overview:"Vue d'ensemble",servers:'Serveurs (multi-provider)',machines:'MicroVM',microvps:'MicroVPS',images:'Images OCI',
       volumes:'Volumes',apps:'Lancer une app',deploy:'Build & déployer',
       github:'GitHub',migrate:'Migration',scheduler:'Scheduler multi-cloud',mcp:'MCP / API'};
     return m[this.page]||this.page;
