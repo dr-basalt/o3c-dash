@@ -149,6 +149,43 @@ le contrat console⇄render (déclaration/aiguillage/actuals) + extension scorin
 9. Migration du parc vps-auto → microVPS PVM (onedev/convex/code-server/o3c-render/ntfy), données préservées.
 10. Décommission vps-auto d'ouiheberg ; coolify en scale-to-zero ou migré.
 
+## 11. Pilier — Couche d'agrégation de capacités : **actions composites** (agent-thin)
+
+Principe fondateur (découle de l'expérience : migrer une app « à la main » = des dizaines
+d'étapes SSH/docker/API, cher en tokens et fragile). **On n'empile pas des outils bas-niveau ;
+on expose des ACTIONS composites, déjà orchestrées, réutilisant les moteurs existants.**
+
+- **Réutiliser l'hérité, ne pas réimplémenter.** Coolify (render) sait déjà *build (git→OCI),
+  deploy, compose, logs, lifecycle*. console.fly **invoque** l'API Coolify pour ça ; il n'ajoute
+  QUE ce que Coolify ignore : provisioning multi-provider, placement, overlay/volumes, migration,
+  scale. Idem pour fcpd/microvm-api (spawn/snapshot), les providers (TF/API), S3.
+- **L'API/MCP expose des DONNÉES *et* des ACTIONS.** Chaque UI appelle ces mêmes actions ;
+  l'API de l'UI est une **façade qui agrège les API sous-jacentes** (Coolify + fcpd + providers + S3).
+- **Agent-thin, token-cheap.** Un agent qui call le MCP de console.fly ou de build.ori3com.cloud
+  réalise une opération complexe (migration, provisioning, scale) en **un seul appel** — toute
+  l'orchestration vit dans le control plane, pas dans le raisonnement de l'agent.
+
+### Surface d'actions composites à exposer (console.fly API + MCP)
+| Action composite (1 appel) | Orchestre (sous le capot) |
+|---|---|
+| `provision_server(provider, spec, mode)` | adapter TF/API du provider → serveur prêt (SSH+docker) → enregistré |
+| `register_coolify_server(server)` | injecte clé Coolify → `POST /api/v1/servers` → valide → crée réseau `coolify` |
+| `migrate_app(app, from_server, to_provider)` | provision microVPS → register Coolify → **transfert volumes** (wal-s3/rsync) → redeploy compose-service → vérifie données → cutover routing |
+| `deploy_from_catalogue(manifest, placement?)` | valide conformité **wal-s3/SLO** → aiguilleur choisit provider → provision/sélection microVPS → deploy Coolify → route |
+| `scale_app(app) / rescale(app)` | lit uptime/TTS/coût → sleep/wake (snapshot) ou déplace de format/provider |
+| `sleep_vm / wake_vm(name)` | `fc-snapshot`/`fc-restore` (jamais fc-kill destructif) |
+
+Coté data plane, **build.ori3com.cloud (Coolify) garde son API/MCP** (build+deploy) ; console.fly
+l'**agrège** et ajoute les actions manquantes. Résultat : « migrer onedev vers PVM Hetzner » =
+`migrate_app(onedev, vps-auto, pvm-hetzner)` — banal et peu coûteux, rejouable, idempotent.
+
+### Implémentation
+- Les actions vivent dans `microvm-api.py` (control plane) + sont **wrappées** dans le
+  MCP console (`mcp/console-mcp.mjs`) comme outils. Elles appellent : l'API Coolify (token),
+  fcpd/ch-spawn (providers), le transfert de volumes, la KV routing.
+- Chaque action = **idempotente + journalisée** (rejouable, auditable) et renvoie un résultat
+  structuré (statut + ids + endpoints) exploitable par un agent.
+
 ## 10. Non-objectifs (pour cette itération)
 - Multi-tenant/facturation externe (Lago gère déjà le billing truth).
 - Auto-scaling horizontal fin par app (après le placement mono-instance + scale-to-zero).
