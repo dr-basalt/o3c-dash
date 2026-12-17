@@ -433,7 +433,10 @@
           </div>
           <div x-show="vms.length===0&&!loadingVMs" class="text-center py-12"><svg class="w-10 h-10 text-dark-muted mx-auto mb-3" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 3H5a2 2 0 00-2 2v4m6-6h10a2 2 0 012 2v4M9 3v18m0 0h10a2 2 0 002-2V9M9 21H5a2 2 0 01-2-2V9m0 0h18"/></svg><p class="text-dark-muted text-sm">Aucune machine active</p><button class="btn-primary mt-4 text-xs" @click="showSpawnModal=true">Lancer une première VM</button></div>
           <div x-show="loadingVMs" class="text-center py-8 text-dark-muted text-sm">Chargement…</div>
-          <div x-show="vms.length>0&&!loadingVMs" class="overflow-x-auto"><table class="w-full text-sm" style="min-width:540px"><thead><tr class="text-xs text-dark-muted border-b border-dark-border"><th class="text-left pb-3 font-medium">ID</th><th class="text-left pb-3 font-medium">Statut</th><th class="text-left pb-3 font-medium">IP</th><th class="text-left pb-3 font-medium">URL</th><th class="text-left pb-3 font-medium">RAM</th><th class="text-left pb-3 font-medium">vCPU</th><th class="text-left pb-3 font-medium">Slot</th><th class="pb-3"></th></tr></thead><tbody><template x-for="vm in vms" :key="vm.id"><tr class="trow"><td class="py-3 pr-4 font-mono text-xs"><span class="text-o3c-300" x-text="vm.id||vm.name"></span><div class="text-dark-muted text-[10px] mt-0.5" x-text="'PID '+(vm.pid||'?')"></div></td><td class="py-3 pr-4"><span :class="statusBadge(vm.status)" x-text="vm.status||'running'"></span></td><td class="py-3 pr-4 font-mono text-xs text-dark-muted" x-text="vm.guest_ip||'—'"></td><td class="py-3 pr-4 text-xs"><template x-for="u in (vm.urls||[])" :key="u"><a :href="'https://'+u" target="_blank" class="text-o3c-300 hover:underline block" x-text="u"></a></template><span x-show="!(vm.urls||[]).length" class="text-dark-muted">—</span></td><td class="py-3 pr-4 font-mono text-xs text-white" x-text="(vm.mem_mib||vm.memory||'?')+' MiB'"></td><td class="py-3 pr-4 font-mono text-xs text-white" x-text="vm.vcpu||vm.cpu||1"></td><td class="py-3 pr-4 font-mono text-xs text-dark-muted" x-text="vm.slot??'—'"></td><td class="py-3"><button class="btn-danger text-xs" @click="confirmKill(vm)">Arrêter</button></td></tr></template></tbody></table></div>
+          <div x-show="vms.length>0&&!loadingVMs" class="overflow-x-auto"><table class="w-full text-sm" style="min-width:540px"><thead><tr class="text-xs text-dark-muted border-b border-dark-border"><th class="text-left pb-3 font-medium">ID</th><th class="text-left pb-3 font-medium">Statut</th><th class="text-left pb-3 font-medium">IP</th><th class="text-left pb-3 font-medium">URL</th><th class="text-left pb-3 font-medium">RAM</th><th class="text-left pb-3 font-medium">vCPU</th><th class="text-left pb-3 font-medium">Slot</th><th class="pb-3"></th></tr></thead><tbody><template x-for="vm in vms" :key="vm.id"><tr class="trow"><td class="py-3 pr-4 font-mono text-xs"><span class="text-o3c-300" x-text="vm.id||vm.name"></span><div class="text-dark-muted text-[10px] mt-0.5" x-text="'PID '+(vm.pid||'?')"></div></td><td class="py-3 pr-4"><span :class="statusBadge(vm.status)" x-text="vm.status||'running'"></span></td><td class="py-3 pr-4 font-mono text-xs text-dark-muted" x-text="vm.guest_ip||'—'"></td><td class="py-3 pr-4 text-xs"><template x-for="u in (vm.urls||[])" :key="u"><a :href="'https://'+u" target="_blank" class="text-o3c-300 hover:underline block" x-text="u"></a></template><span x-show="!(vm.urls||[]).length" class="text-dark-muted">—</span></td><td class="py-3 pr-4 font-mono text-xs text-white" x-text="(vm.mem_mib||vm.memory||'?')+' MiB'"></td><td class="py-3 pr-4 font-mono text-xs text-white" x-text="vm.vcpu||vm.cpu||1"></td><td class="py-3 pr-4 font-mono text-xs text-dark-muted" x-text="vm.slot??'—'"></td><td class="py-3"><div class="flex items-center gap-1 justify-end">
+  <button class="p-1.5 rounded hover:bg-dark-panel text-dark-muted hover:text-white transition-colors" title="Détails" @click="detailTarget=vm"><svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg></button>
+  <button class="p-1.5 rounded hover:bg-red-500/10 text-red-400 transition-colors" title="Supprimer" @click="confirmKill(vm)"><svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg></button>
+</div></td></tr></template></tbody></table></div>
         </div>
       </div>
 
@@ -454,10 +457,25 @@
 
       <!-- VOLUMES -->
       <div x-show="page==='volumes'">
-        <div class="card text-center py-12">
-          <svg class="w-10 h-10 text-dark-muted mx-auto mb-3" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582 4-8 4s8 1.79 8 4"/></svg>
-          <p class="text-dark-muted text-sm">Gestion des volumes ZeroFS à venir</p>
-          <p class="text-dark-muted text-xs mt-1"><code class="text-o3c-300">/opt/zerofs/configs/</code></p>
+        <div class="card">
+          <div class="flex items-center justify-between mb-3">
+            <h2 class="text-sm font-semibold text-white">Volumes par microVM</h2>
+            <button class="btn-ghost text-xs py-1 px-2" @click="loadVMs()"><span x-text="loadingVMs?'…':'↻ Rafraîchir'"></span></button>
+          </div>
+          <div x-show="vmVolumes().length===0" class="text-center py-8 text-dark-muted text-sm">Aucun volume (aucune microVM active)</div>
+          <div x-show="vmVolumes().length>0" class="overflow-x-auto"><table class="w-full text-sm" style="min-width:560px"><thead><tr class="text-xs text-dark-muted border-b border-dark-border"><th class="text-left pb-3 font-medium">Volume</th><th class="text-left pb-3 font-medium">microVM</th><th class="text-left pb-3 font-medium">Type</th><th class="text-left pb-3 font-medium">Localisation</th><th class="text-left pb-3 font-medium">Taille</th><th class="text-left pb-3 font-medium">Statut</th></tr></thead><tbody>
+            <template x-for="v in vmVolumes()" :key="v.name">
+              <tr class="trow">
+                <td class="py-3 pr-4 font-mono text-xs text-o3c-300" x-text="v.name"></td>
+                <td class="py-3 pr-4 font-mono text-xs text-white" x-text="v.vm"></td>
+                <td class="py-3 pr-4 text-xs text-dark-muted" x-text="v.type"></td>
+                <td class="py-3 pr-4 text-xs text-dark-muted" x-text="v.host+' · '+v.region"></td>
+                <td class="py-3 pr-4 font-mono text-xs text-dark-muted" x-text="v.size"></td>
+                <td class="py-3 pr-4"><span :class="statusBadge(v.status)" x-text="v.status"></span></td>
+              </tr>
+            </template>
+          </tbody></table></div>
+          <p class="text-[10px] text-dark-muted mt-3">Rootfs local = éphémère ; l'état durable des apps conformes vit en <b>S3/wal-s3</b> (standard catalogue). Les volumes nommés Coolify (apps sur microVPS) apparaîtront ici via l'agrégation data-plane (PRD §5/§6).</p>
         </div>
       </div>
 
@@ -1314,10 +1332,41 @@ Rends compte de chaque étape.</pre>
 
 <!-- Kill confirm Modal -->
 <div class="modal-overlay" x-show="killTarget" x-cloak @click.self="killTarget=null">
-  <div class="modal" style="max-width:22rem">
-    <h3 class="text-base font-semibold text-white mb-2">Arrêter la machine</h3>
-    <p class="text-sm text-dark-muted mb-5">Arrêter <span class="text-white font-mono" x-text="killTarget?.id"></span> ?</p>
-    <div class="flex gap-3"><button class="btn-ghost flex-1 justify-center" @click="killTarget=null">Annuler</button><button class="flex-1 btn-danger justify-center text-sm py-2" @click="killVM(killTarget)">Arrêter</button></div>
+  <div class="modal" style="max-width:24rem">
+    <h3 class="text-base font-semibold text-white mb-2">Supprimer la microVM</h3>
+    <p class="text-sm text-dark-muted mb-2">Supprimer définitivement <span class="text-white font-mono" x-text="killTarget?.id"></span> <span x-show="killTarget?.hostName" x-text="'('+killTarget?.hostName+')'"></span> ?</p>
+    <p class="text-xs text-amber-400/90 mb-5">⚠️ La VM et son rootfs local sont détruits. Les données non externalisées (hors S3/wal-s3) seront perdues.</p>
+    <div class="flex gap-3"><button class="btn-ghost flex-1 justify-center" @click="killTarget=null">Annuler</button><button class="flex-1 btn-danger justify-center text-sm py-2" @click="killVM(killTarget)">Supprimer</button></div>
+  </div>
+</div>
+
+<!-- microVM detail popup -->
+<div class="modal-overlay" x-show="detailTarget" x-cloak @click.self="detailTarget=null">
+  <div class="modal" style="max-width:30rem">
+    <div class="flex items-center justify-between mb-4">
+      <h3 class="text-base font-semibold text-white font-mono" x-text="detailTarget?.id||detailTarget?.name"></h3>
+      <button @click="detailTarget=null" class="text-dark-muted hover:text-white"><svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg></button>
+    </div>
+    <div class="grid grid-cols-2 gap-x-6 gap-y-3 text-sm">
+      <div><div class="text-xs text-dark-muted">Statut</div><div class="text-white" x-text="detailTarget?.status||'running'"></div></div>
+      <div><div class="text-xs text-dark-muted">Localisation</div><div class="text-white" x-text="(detailTarget?.hostName||detailTarget?.provider||'ouiheberg')+' · '+(detailTarget?.region||'—')"></div></div>
+      <div><div class="text-xs text-dark-muted">RAM</div><div class="text-white font-mono" x-text="(detailTarget?.mem_mib||detailTarget?.memory||'?')+' MiB'"></div></div>
+      <div><div class="text-xs text-dark-muted">vCPU</div><div class="text-white font-mono" x-text="detailTarget?.vcpu||detailTarget?.cpu||1"></div></div>
+      <div><div class="text-xs text-dark-muted">Storage</div><div class="text-white font-mono" x-text="(detailTarget?.disk? detailTarget.disk+' GiB':'rootfs')"></div></div>
+      <div><div class="text-xs text-dark-muted">Type de storage</div><div class="text-white" x-text="(detailTarget?.vmm&&detailTarget.vmm.includes('cloud-hypervisor'))?'ext4 rootfs (CH/PVM)':'ext4 rootfs (firecracker)'"></div></div>
+      <div><div class="text-xs text-dark-muted">IP guest</div><div class="text-white font-mono" x-text="detailTarget?.guest_ip||'—'"></div></div>
+      <div><div class="text-xs text-dark-muted">Slot / PID</div><div class="text-white font-mono" x-text="(detailTarget?.slot??'—')+' / '+(detailTarget?.pid||'—')"></div></div>
+    </div>
+    <div class="mt-3 pt-3 border-t border-dark-border">
+      <div class="text-xs text-dark-muted mb-1">URLs</div>
+      <template x-for="u in (detailTarget?.urls||[])" :key="u"><a :href="'https://'+u" target="_blank" class="text-xs text-o3c-300 hover:underline block" x-text="u"></a></template>
+      <span x-show="!(detailTarget?.urls||[]).length" class="text-xs text-dark-muted">—</span>
+      <p class="text-[10px] text-dark-muted mt-2">État durable via S3/wal-s3 (rootfs local éphémère). Volumes associés : menu Volumes.</p>
+    </div>
+    <div class="flex gap-2 mt-4">
+      <button class="btn-ghost text-xs flex-1 justify-center" @click="go('volumes');detailTarget=null">Voir volumes</button>
+      <button class="btn-danger text-xs flex-1 justify-center" @click="confirmKill(detailTarget);detailTarget=null">Supprimer</button>
+    </div>
   </div>
 </div>
 
@@ -1334,7 +1383,7 @@ function app(){return{
   showSpawnModal:false,
   spawn:{name:'',mem:256,cpu:1,disk:2,base:'',migrateNote:'',envVars:[],provider:'ouiheberg'},
   spawning:false, spawnError:'',
-  killTarget:null,
+  killTarget:null, detailTarget:null,
   deploy:{project:'',branch:'main',repo:''},
   deploying:false, deployResult:'', deployError:'',
 
@@ -1430,8 +1479,17 @@ function app(){return{
 
   async loadVMs(){
     this.loadingVMs=true;
-    try{const r=await fetch('/api/vms');const d=await r.json();this.vms=Array.isArray(d)?d:(d.vms||[]);}
-    catch{this.vms=[];}
+    try{
+      if(!this.hosts||!this.hosts.length){try{await this.loadHosts()}catch(e){}}
+      const hs=(this.hosts&&this.hosts.length)?this.hosts:[{provider:'ouiheberg',region:'MRS-FR',name:'ouiheberg'}];
+      const all=[];
+      for(const h of hs){
+        try{const r=await fetch('/api/vms?provider='+encodeURIComponent(h.provider));const d=await r.json();const list=Array.isArray(d)?d:(d.vms||[]);
+          list.forEach(v=>{v.provider=h.provider;v.region=h.region;v.hostName=h.name;all.push(v);});
+        }catch(e){}
+      }
+      this.vms=all;
+    }catch{this.vms=[];}
     this.loadingVMs=false;
   },
   async loadImages(){
@@ -1463,6 +1521,14 @@ function app(){return{
     const m={};
     (this.hosts||[]).forEach(h=>{const z=h.region||'?';const e=(m[z]=m[z]||{region:z,hosts:[],total:0,avail:0});e.hosts.push(h);if(h.health&&h.health.mem_total_mib){e.total+=h.health.mem_total_mib;e.avail+=h.health.mem_available_mib;}});
     return Object.values(m);
+  },
+  vmVolumes(){
+    // volume rootfs dérivé de chaque microVM (état durable = S3/wal-s3, local éphémère)
+    return (this.vms||[]).map(v=>({
+      name:(v.id||v.name)+'-rootfs', vm:(v.id||v.name), type:(v.vmm&&v.vmm.includes('cloud-hypervisor'))?'ext4 rootfs (CH/PVM)':'ext4 rootfs (firecracker)',
+      host:(v.hostName||v.provider||'ouiheberg'), region:(v.region||'—'),
+      size:(v.disk? v.disk+' GiB':'—'), status:(v.status||'running')
+    }));
   },
 
   totalMem(){return this.vms.filter(v=>v.status==='running').reduce((s,v)=>s+(v.mem_mib||v.memory||0),0)},
