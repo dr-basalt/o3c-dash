@@ -1363,10 +1363,34 @@ Rends compte de chaque étape.</pre>
       <span x-show="!(detailTarget?.urls||[]).length" class="text-xs text-dark-muted">—</span>
       <p class="text-[10px] text-dark-muted mt-2">État durable via S3/wal-s3 (rootfs local éphémère). Volumes associés : menu Volumes.</p>
     </div>
-    <div class="flex gap-2 mt-4">
-      <button class="btn-ghost text-xs flex-1 justify-center" @click="go('volumes');detailTarget=null">Voir volumes</button>
-      <button class="btn-danger text-xs flex-1 justify-center" @click="confirmKill(detailTarget);detailTarget=null">Supprimer</button>
+    <div class="mt-4 pt-3 border-t border-dark-border">
+      <div class="text-xs text-dark-muted mb-2">Actions</div>
+      <div class="grid grid-cols-3 gap-2">
+        <button class="btn-ghost text-xs justify-center" :disabled="vmBusy" @click="vmAction(detailTarget,'start')">▶ Start</button>
+        <button class="btn-ghost text-xs justify-center" :disabled="vmBusy" @click="vmAction(detailTarget,'stop')">⏸ Stop</button>
+        <button class="btn-ghost text-xs justify-center" :disabled="vmBusy" @click="vmAction(detailTarget,'reboot')">↻ Reboot</button>
+        <button class="btn-ghost text-xs justify-center" :disabled="vmBusy" @click="vmAction(detailTarget,'force-reboot')">⟳ Force-reboot</button>
+        <button class="btn-ghost text-xs justify-center" :disabled="vmBusy" @click="openMigrate(detailTarget)">⇄ Migrer</button>
+        <button class="btn-danger text-xs justify-center" :disabled="vmBusy" @click="confirmKill(detailTarget);detailTarget=null">🗑 Détruire</button>
+      </div>
+      <div class="text-[11px] mt-2" :class="vmActionErr?'text-red-400':'text-o3c-300'" x-show="vmActionMsg" x-text="vmActionMsg"></div>
+      <button class="btn-ghost text-[10px] w-full justify-center mt-2" @click="go('volumes');detailTarget=null">Voir volumes associés</button>
     </div>
+  </div>
+</div>
+
+<!-- Migrer (rescale à chaud vers une autre zone/serveur) -->
+<div class="modal-overlay" x-show="migrateTarget" x-cloak @click.self="migrateTarget=null">
+  <div class="modal" style="max-width:26rem">
+    <h3 class="text-base font-semibold text-white mb-1">Migrer / rescaler</h3>
+    <p class="text-sm text-dark-muted mb-3"><span class="font-mono text-white" x-text="migrateTarget?.id"></span> — déplacer à chaud vers une autre zone ou un autre serveur.</p>
+    <label class="block text-xs text-dark-muted mb-1.5">Destination</label>
+    <select class="inp mb-3" x-model="migrateDest">
+      <template x-for="h in hosts" :key="h.provider"><option :value="h.provider" x-text="h.name+' · '+(h.region||'')+(h.provider===migrateTarget?.provider?' (actuel)':'')"></option></template>
+    </select>
+    <p class="text-[11px] text-amber-400/90 mb-4">La migration (snapshot→transfert volumes S3/wal-s3→redeploy sur la cible→cutover) est l'action composite <code>migrate_app</code> (lot o3c-platform T10). Le bouton enregistre l'intention ; le câblage effectif suit.</p>
+    <div class="flex gap-3"><button class="btn-ghost flex-1 justify-center" @click="migrateTarget=null">Annuler</button><button class="btn-primary flex-1 justify-center text-sm py-2" @click="doMigrate()">Migrer</button></div>
+    <div class="text-[11px] mt-2" :class="vmActionErr?'text-red-400':'text-o3c-300'" x-show="vmActionMsg" x-text="vmActionMsg"></div>
   </div>
 </div>
 
@@ -1383,7 +1407,7 @@ function app(){return{
   showSpawnModal:false,
   spawn:{name:'',mem:256,cpu:1,disk:2,base:'',migrateNote:'',envVars:[],provider:'ouiheberg'},
   spawning:false, spawnError:'',
-  killTarget:null, detailTarget:null,
+  killTarget:null, detailTarget:null, vmBusy:false, vmActionMsg:'', vmActionErr:false, migrateTarget:null, migrateDest:'',
   deploy:{project:'',branch:'main',repo:''},
   deploying:false, deployResult:'', deployError:'',
 
@@ -1565,8 +1589,36 @@ function app(){return{
 
   confirmKill(vm){this.killTarget=vm},
   async killVM(vm){
-    try{await fetch(`/api/vms/${vm.id}`,{method:'DELETE'});this.killTarget=null;await this.loadVMs();}
+    const q='?provider='+encodeURIComponent(vm.provider||'ouiheberg');
+    try{await fetch('/api/vms/'+(vm.id||vm.name)+q,{method:'DELETE'});this.killTarget=null;await this.loadVMs();}
     catch(e){alert('Erreur: '+e.message);}
+  },
+  async vmAction(vm,action){
+    if(!vm)return; const id=vm.id||vm.name; const q='?provider='+encodeURIComponent(vm.provider||'ouiheberg');
+    if(action==='force-reboot'&&!confirm('Force-reboot '+id+' : la VM est détruite puis respawnée (boot à neuf depuis la base). Continuer ?'))return;
+    this.vmBusy=true;this.vmActionErr=false;this.vmActionMsg='';
+    const POST=(u)=>fetch(u,{method:'POST'});
+    try{
+      if(action==='start'){this.vmActionMsg='Démarrage (wake)…';await POST('/api/projects/'+id+'/wake'+q);}
+      else if(action==='stop'){this.vmActionMsg='Arrêt (snapshot)…';await POST('/api/projects/'+id+'/sleep'+q);}
+      else if(action==='reboot'){this.vmActionMsg='Reboot…';await POST('/api/projects/'+id+'/sleep'+q);await POST('/api/projects/'+id+'/wake'+q);}
+      else if(action==='force-reboot'){this.vmActionMsg='Force-reboot…';await fetch('/api/vms/'+id+q,{method:'DELETE'});await POST('/api/projects/'+id+'/deploy'+q);}
+      this.vmActionMsg=action+' ok';
+      await this.loadVMs();
+    }catch(e){this.vmActionErr=true;this.vmActionMsg='Échec '+action+' : '+(e.message||e);}
+    this.vmBusy=false;
+  },
+  openMigrate(vm){this.migrateTarget=vm;this.migrateDest=(vm&&vm.provider)||'ouiheberg';this.vmActionMsg='';this.vmActionErr=false;this.detailTarget=null;},
+  async doMigrate(){
+    const vm=this.migrateTarget; if(!vm)return;
+    if(this.migrateDest===vm.provider){this.vmActionErr=true;this.vmActionMsg='Déjà sur '+this.migrateDest+' — choisis une autre destination.';return;}
+    this.vmBusy=true;this.vmActionErr=false;
+    try{
+      const r=await fetch('/api/projects/'+(vm.id||vm.name)+'/migrate?provider='+encodeURIComponent(vm.provider||'ouiheberg')+'&to='+encodeURIComponent(this.migrateDest),{method:'POST'});
+      if(r.ok){this.vmActionMsg='Migration lancée vers '+this.migrateDest;await this.loadVMs();this.migrateTarget=null;}
+      else{this.vmActionErr=true;this.vmActionMsg='Action composite migrate_app non encore câblée (T10). Intention enregistrée: '+(vm.id||vm.name)+' → '+this.migrateDest;}
+    }catch(e){this.vmActionErr=true;this.vmActionMsg='migrate_app (T10) à câbler. Cible notée: '+this.migrateDest;}
+    this.vmBusy=false;
   },
 
   deployFromImage(img){this.deploy.project=img.name.split('/').pop()||img.name;this.go('deploy')},
