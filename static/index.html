@@ -1366,8 +1366,8 @@ function app(){return{
   projects:[], projLoading:false,
   schedApps:[], schedLoading:false, schedError:'',
   schedProviders:[
-    {id:'ouiheberg',name:'ouiheberg microVM',type:'microvm',region:'FSN1-DE',cost_eur_s:0.000002,wake_ms:280,availability:0.999,priority:1,active:true,note:'cloud privé',billing_granularity:'mensuelle',min_commitment:'au mois',provisioner:'firecracker',k8s_join:false},
-    {id:'pvm-hetzner',name:'Hetzner cx (PVM)',type:'microvps',region:'FSN1-DE',cost_eur_s:0.0000033,wake_ms:2500,availability:0.999,priority:2,active:true,note:'CH microVM via PVM',billing_granularity:'horaire',min_commitment:"à l'heure",provisioner:'ch-spawn',k8s_join:true},
+    {id:'ouiheberg',name:'ouiheberg microVM',type:'microvm',region:'MRS-FR',cost_eur_s:0.000002,wake_ms:280,availability:0.999,priority:1,active:true,note:'cloud privé',billing_granularity:'mensuelle',min_commitment:'au mois',provisioner:'firecracker',k8s_join:false},
+    {id:'pvm-hetzner',name:'Hetzner cx (PVM)',type:'microvps',region:'HEL1-FI',cost_eur_s:0.0000033,wake_ms:2500,availability:0.999,priority:2,active:true,note:'CH microVM via PVM',billing_granularity:'horaire',min_commitment:"à l'heure",provisioner:'ch-spawn',k8s_join:true},
     {id:'hetzner-cx',name:'Hetzner Cloud (cx)',type:'vps',region:'FSN1/NBG/HEL',cost_eur_s:0.0000040,wake_ms:0,availability:0.999,priority:3,active:false,note:'serveur cloud',billing_granularity:'horaire',min_commitment:"à l'heure",provisioner:'terraform',k8s_join:true},
     {id:'exoscale',name:'Exoscale',type:'vps',region:'CH/DE',cost_eur_s:0.0000050,wake_ms:0,availability:0.999,priority:4,active:false,note:'',billing_granularity:'seconde',min_commitment:'à la seconde',provisioner:'terraform',k8s_join:true},
     {id:'scaleway',name:'Scaleway',type:'vps',region:'PAR/AMS',cost_eur_s:0.0000045,wake_ms:0,availability:0.999,priority:5,active:false,note:'',billing_granularity:'minute/heure',min_commitment:'selon offre',provisioner:'terraform',k8s_join:true},

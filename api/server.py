@@ -49,12 +49,12 @@ SCHED_FILE = DATA_DIR / "scheduler.json"
 
 DEFAULT_PROVIDERS = [
     {"id": "ouiheberg", "name": "ouiheberg microVM", "type": "microvm",
-     "region": "FSN1-DE", "cost_eur_s": 0.000002, "wake_ms": 280,
+     "region": "MRS-FR", "cost_eur_s": 0.000002, "wake_ms": 280,
      "availability": 0.999, "priority": 1, "active": True, "note": "cloud privé",
      "host_api_url": os.getenv("HOST_API_URL", "http://127.0.0.1:7700"),
      "billing_granularity": "mensuelle", "min_commitment": "au mois", "provisioner": "firecracker", "k8s_join": False},
     {"id": "pvm-hetzner", "name": "Hetzner cx (PVM)", "type": "microvps",
-     "region": "FSN1-DE", "cost_eur_s": 0.0000033, "wake_ms": 2500,
+     "region": "HEL1-FI", "cost_eur_s": 0.0000033, "wake_ms": 2500,
      "availability": 0.999, "priority": 2, "active": True, "note": "CH microVM via PVM",
      "host_api_url": "http://5.222.22.12:7700",
      "billing_granularity": "horaire", "min_commitment": "à l'heure", "provisioner": "ch-spawn", "k8s_join": True},
